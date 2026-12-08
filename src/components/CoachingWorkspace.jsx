@@ -2,11 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, Check, ChevronLeft, Copy, History, LoaderCircle, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { isPendingConversation as pending, recordPath, mergeCoachTurns, shouldFollowMessages, coachBlocks } from "../lib/coachChat";
-import "../coaching.css";
+import { isPendingConversation as pending, recordPath, mergeCoachTurns, shouldFollowMessages, coachBlocks, conciseSpendingReply } from "../lib/coachChat";
 
 const starters = {
-  expenses: ["What changed in my spending this month?", "Can my budget accommodate a trip or a new phone?"],
+  expenses: ["How much did I spend this month?", "What changed in my spending this month?", "Would a ₹2,000 purchase fit my budget?"],
   food: ["What would be a useful next meal?", "Compare my recent weeks and suggest one improvement."],
   habits: ["Which routine needs a different approach?", "Help me make my workout, sleep and study more consistent."],
   tasks: ["What should I focus on next?", "Make a realistic plan from my current workload."],
@@ -32,12 +31,14 @@ function Prose({ text }) {
 }
 function Answer({ turn, domain, onNavigate, onRetry, busy }) {
   const answer = turn.answer;
+  const concise = domain === "expenses" && answer && !answer.evidence?.some(query => query.truncated)
+    ? conciseSpendingReply(turn.question, answer.answer) : null;
   const [copyState, setCopyState] = useState("");
   const copyTimer = useRef(null);
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   async function copyAnswer() {
     try {
-      await navigator.clipboard.writeText([answer.answer, ...(answer.nextSteps || [])].join("\n\n"));
+      await navigator.clipboard.writeText(concise || [answer.answer, ...(answer.nextSteps || [])].join("\n\n"));
       setCopyState("Copied");
     } catch { setCopyState("Copy unavailable"); }
     window.clearTimeout(copyTimer.current);
@@ -50,10 +51,13 @@ function Answer({ turn, domain, onNavigate, onRetry, busy }) {
     {answer && <div className="coach-answer">
       <div className="coach-answer__identity"><span className="coach-answer__mark"><MessageCircle size={13} /></span><strong>Mira assistant</strong>
         <button className="coach-icon" type="button" onClick={copyAnswer} aria-label="Copy answer" title="Copy answer">{copyState === "Copied" ? <Check size={15} /> : <Copy size={15} />}</button><span className="sr-only" role="status">{copyState}</span></div>
-      <Prose text={answer.answer} />
-      {!!answer.nextSteps?.length && <section className="coach-next-steps"><h4>Try this next</h4><ul>{answer.nextSteps.map((step, index) => <li key={index}><InlineText text={step} /></li>)}</ul></section>}
+      <Prose text={concise || answer.answer} />
+      {concise && concise !== answer.answer.trim() && <details className="coach-detail"><summary>Full answer</summary><Prose text={answer.answer} /></details>}
+      {!concise && !!answer.nextSteps?.length && <section className="coach-next-steps"><h4>Try this next</h4><ul>{answer.nextSteps.map((step, index) => <li key={index}><InlineText text={step} /></li>)}</ul></section>}
       {!!answer.assumptions?.length && <details className="coach-detail"><summary>Assumptions & estimates</summary><ul>{answer.assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul></details>}
       {!!answer.evidence?.length && <details className="coach-detail coach-evidence"><summary>Sources & calculations · {answer.evidence.length}</summary>
+        {answer.coverage && <p className="coach-coverage">{answer.coverage}</p>}
+        {answer.generatedAt && <time className="coach-time" dateTime={answer.generatedAt}>{new Date(answer.generatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</time>}
         {answer.evidence.map((query, index) => <section key={query.id}>
           <h4>{answer.citations?.find(citation => citation.queryId === query.id)?.label || "Query " + (index + 1)}</h4>
           <p>{query.coverage}</p>{query.truncated && <p>These rows are a partial result. Ask for a narrower range or the next page.</p>}
@@ -65,13 +69,11 @@ function Answer({ turn, domain, onNavigate, onRetry, busy }) {
           </tbody></table></div>}{!query.rows?.length && <p>No matching records.</p>}
         </section>)}
       </details>}
-      {answer.coverage && <p className="coach-coverage">{answer.coverage}</p>}
-      {answer.generatedAt && <time className="coach-time" dateTime={answer.generatedAt}>{new Date(answer.generatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}{answer.schemaEscalated ? " · Deeper analysis" : ""}</time>}
     </div>}
   </article>;
 }
 
-export default function CoachingWorkspace({ domain, date, onNavigate, active = true }) {
+export default function CoachingWorkspace({ domain, date, onNavigate, active = true, openRequest, onRequestHandled }) {
   const base = "/coaching/" + domain;
   const id = useId();
   const [conversations, setConversations] = useState([]), [selected, setSelected] = useState("");
@@ -84,6 +86,20 @@ export default function CoachingWorkspace({ domain, date, onNavigate, active = t
   const followMessages = useRef(true), olderOffset = useRef(0);
   const latestTurn = turns.at(-1);
   const waiting = turns.some(pending);
+
+  useEffect(() => {
+    if (!active || !openRequest) return;
+    setHistoryOpen(false);
+    setDraft((current) => current.trim() ? current : openRequest.draft);
+    const frame = window.requestAnimationFrame(() => {
+      const input = textarea.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(input.value.length, input.value.length);
+      onRequestHandled?.();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, openRequest, onRequestHandled]);
 
   function scrollToLatest() {
     const node = messages.current;
@@ -142,10 +158,10 @@ export default function CoachingWorkspace({ domain, date, onNavigate, active = t
     return () => { window.clearInterval(timer); window.removeEventListener("focus", sync); };
   }, [selected, waiting, active]);
 
-  async function send(event) {
-    event.preventDefault();
-    if (busy || loading || waiting || !draft.trim()) return;
-    const version = epoch.current, question = draft.trim();
+  async function send(text) {
+    const question = text.trim();
+    if (busy || loading || waiting || !question) return;
+    const version = epoch.current;
     // Keep these IDs across a lost response: retrying cannot submit the question twice.
     if (!request.current || request.current.question !== question || request.current.selected !== selected || request.current.date !== date)
       request.current = { conversationId: selected || crypto.randomUUID(), requestId: crypto.randomUUID(), question, selected, date };
@@ -155,7 +171,7 @@ export default function CoachingWorkspace({ domain, date, onNavigate, active = t
       const turn = await apiRequest(base + "/messages", { method: "POST", body: JSON.stringify(payload) });
       if (version !== epoch.current) return;
       setSelected(turn.conversationId); setTurns(current => mergeCoachTurns(current, [turn]));
-      setDraft(""); request.current = null; setDeleteArmed(false);
+      setDraft(current => current.trim() === question ? "" : current); request.current = null; setDeleteArmed(false);
       list().catch(() => {});
     } catch (reason) { if (version === epoch.current) setError(reason.message); }
     finally { if (version === epoch.current) { setBusy(false); textarea.current?.focus(); } }
@@ -213,11 +229,11 @@ export default function CoachingWorkspace({ domain, date, onNavigate, active = t
         {hasOlder && <button className="coach-older" type="button" disabled={busy} onClick={older}>Load earlier messages</button>}
         {turns.map(turn => <Answer key={turn.id} turn={turn} domain={domain} onNavigate={onNavigate} onRetry={retry} busy={busy || waiting} />)}
         {!loading && !turns.length && <div className="coach-welcome"><span className="coach-welcome__mark"><MessageCircle size={24} /></span><h3>What’s on your mind?</h3><p>Ask about your records, compare periods, or explore a decision together.</p>
-          <div className="coach-starters">{(starters[domain] || []).map(question => <button key={question} type="button" onClick={() => { setDraft(question); textarea.current?.focus(); }}>{question}<span aria-hidden="true">↗</span></button>)}</div></div>}
+          <div className="coach-starters">{(starters[domain] || []).map(question => <button key={question} type="button" disabled={busy} onClick={() => send(question)}>{question}<span aria-hidden="true">↗</span></button>)}</div></div>}
       </div>
       {showLatest && <button className="coach-jump" type="button" onClick={scrollToLatest}><ArrowDown size={14} /> Latest message</button>}
     </div>
-    <form className="coach-composer" hidden={historyOpen} onSubmit={send}>
+    <form className="coach-composer" hidden={historyOpen} onSubmit={event => { event.preventDefault(); send(draft); }}>
       <label className="sr-only" htmlFor={id + "-question"}>Message your assistant</label>
       <div className="coach-composer__input"><textarea ref={textarea} id={id + "-question"} value={draft} maxLength={8000} rows={2} placeholder={waiting ? "You can draft your follow-up while I work…" : "Ask Mira anything about your records…"} onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.currentTarget.form.requestSubmit(); } }} />

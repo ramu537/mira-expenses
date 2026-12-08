@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Camera, CheckCircle2, LoaderCircle, RefreshCw, Sparkles, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { captureApi } from "../api/captures";
 import { acceptedCaptureImages, capturePhase, captureToday, validateCaptureImages } from "../lib/captureUi";
+import { savedExpenseLink, savedExpenseMessage } from "../lib/quickCapture";
 import IntegrationDialog from "./IntegrationDialog";
 
-export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate, targetDomain, title, description, placeholder, label, examples = [], submitLabel = "Save with AI", imageLabel = "Add photos or screenshots", images = true, dated = false, task = false, onManual }) {
+export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate, targetDomain, title, description, placeholder, label, examples = [], submitLabel = "Save with AI", imageLabel = "Add photos or screenshots", images = true, dated = false, task = false, onManual, fixedSubmit = false }) {
+  const formId = useId();
   const [text, setText] = useState(""), [date, setDate] = useState(initialDate || captureToday()), [dueDate, setDueDate] = useState("");
   const [files, setFiles] = useState([]), [previews, setPreviews] = useState([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [saved, setSaved] = useState(null), [organization, setOrganization] = useState(null);
@@ -39,10 +42,11 @@ export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate,
     return () => urls.forEach(url => URL.revokeObjectURL(url));
   }, [files]);
   useEffect(() => () => { sequence.current++; }, []);
-  function publish(message) {
-    try { Promise.resolve(notify.current?.(message)).catch(() => {}); } catch { /* A page refresh must not mark a saved capture as failed. */ }
+  function publish(message, href) {
+    try { Promise.resolve(notify.current?.(message, href)).catch(() => {}); } catch { /* A page refresh must not mark a saved capture as failed. */ }
   }
   const phase = capturePhase(organization);
+  const expenseLink = savedExpenseLink(organization);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (open && !wasOpen.current && (phase === "complete" || undone)) {
@@ -65,7 +69,8 @@ export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate,
         setOrganization(result); setError("");
         if (capturePhase(result) === "complete" && notified.current !== saved.id) {
           notified.current = saved.id;
-          publish(result.receipt?.summary || "Your capture has been added to your records.");
+          const href = savedExpenseLink(result);
+          publish(href ? savedExpenseMessage(result) : result.receipt?.summary || "Your capture has been added to your records.", href);
         }
       } catch (reason) { if (!stopped && version === sequence.current) setError(reason.message || "Could not check progress. The capture is already saved."); }
       if (!stopped) timer = window.setTimeout(sync, 3000);
@@ -137,7 +142,10 @@ export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate,
       }));
       if (stopped) return;
       setBackground(current => current.map(job => updates.find(next => next.id === job.id) || job));
-      updates.filter(job => capturePhase(job.result) === "complete").forEach(job => publish(job.result.receipt?.summary || "Your earlier expense has been logged."));
+      updates.filter(job => capturePhase(job.result) === "complete").forEach(job => {
+        const href = savedExpenseLink(job.result);
+        publish(href ? savedExpenseMessage(job.result) : job.result.receipt?.summary || "Your earlier expense has been logged.", href);
+      });
     }
     timer = window.setTimeout(syncBackground, 3000);
     return () => { stopped = true; window.clearTimeout(timer); };
@@ -163,24 +171,36 @@ export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate,
       id: saved.id, result: organization, started: startedAt.current, paused: pollPaused, undone, error: ""
     }]);
     sequence.current++; setSaved(null); setOrganization(null); setError(""); setPollPaused(false); setUndone(false); setDate(initialDate || captureToday()); }
-  return <IntegrationDialog open={open} title={title} description={description} icon={Sparkles} busy={busy} onClose={onClose}>
+  const submitButton = (
+    <button className="button button--primary" type="submit" form={formId} disabled={busy || (!text.trim() && !files.length)}>
+      {busy ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}
+      {busy ? "Saving…" : submitLabel}
+    </button>
+  );
+  const pinnedFooter = fixedSubmit && !saved && (
+    <footer className="capture-footer capture-footer--pinned">
+      {onManual && <button className="button button--ghost" type="button" disabled={busy || uncertain} onClick={onManual}>Manual entry</button>}
+      {submitButton}
+    </footer>
+  );
+  return <IntegrationDialog footer={pinnedFooter} open={open} title={title} description={description} icon={Sparkles} busy={busy} onClose={onClose}>
     {provider?.configured === false && phase !== "complete" && <p className="inline-notice" role="status">{saved ? "Capture saved, not logged as an expense. In-app AI is unavailable. Process this existing capture through MCP; do not log a second copy." : "Automatic in-app AI is unavailable. You can save a capture for MCP processing, or use Manual entry for immediate logging."}</p>}
     {saved ? <div className="capture-result">
       <span className={"capture-result__mark is-" + phase}>{phase === "complete" || undone ? <CheckCircle2 size={30} /> : phase === "processing" && !pollPaused && provider?.configured !== false ? <LoaderCircle className="spin" size={28} /> : <Sparkles size={28} />}</span>
       <h3>{undone ? "Expense removed" : phase === "complete" ? "Added to your records" : provider?.configured === false && phase !== "complete" ? "Capture saved · AI unavailable" : phase === "failed" ? "Saved, but not organized yet" : phase === "review" ? "Saved, but needs another pass" : pollPaused ? "Your capture is saved" : "Saved. Mira is organizing it."}</h3>
-      <p>{undone ? "The logged expense was undone. Your original capture is kept; it will not be logged again automatically." : phase === "complete" ? organization.receipt?.summary || "Your records have been refreshed." : provider?.configured === false ? "Use MCP to organize this existing capture when needed; it has not yet been logged as an expense." : phase === "review" ? "The AI could not finish automatically. Correct or retry this existing capture through MCP; do not create a second expense." : phase === "failed" ? "No need to upload again. Retry organizing this saved capture." : "You can close this window and carry on. Processing continues in the backend."}</p>
+      <p>{undone ? "The logged expense was undone. Your original capture is kept; it will not be logged again automatically." : phase === "complete" ? (expenseLink ? savedExpenseMessage(organization) : organization.receipt?.summary || "Your records have been refreshed.") : provider?.configured === false ? "Use MCP to organize this existing capture when needed; it has not yet been logged as an expense." : phase === "review" ? "The AI could not finish automatically. Correct or retry this existing capture through MCP; do not create a second expense." : phase === "failed" ? "No need to upload again. Retry organizing this saved capture." : "You can close this window and carry on. Processing continues in the backend."}</p>
       <small>Capture #{saved.id} · {targetDomain.toLowerCase()}</small>
       {saved.mutationReceipt && <small>Receipt {saved.mutationReceipt.requestId} · {saved.mutationReceipt.replayed ? "Original save recovered" : "Capture saved"}</small>}
-      {organization?.receipt?.entityRef && <p>Expense #{organization.receipt.entityRef} · open it in Entries to review or correct.</p>}
       {error && <p className="integration-error" role="alert">{error}</p>}
       <div className="capture-result__actions">
+        {!undone && phase === "complete" && expenseLink && <Link className="button button--secondary" to={expenseLink} onClick={onClose}>View expense</Link>}
         {!undone && (phase === "failed" || phase === "review") && <button className="button button--secondary" type="button" disabled={busy || uncertain} onClick={retry}><RefreshCw size={16} /> Retry organizing</button>}
         {!undone && phase === "complete" && organization?.canUndo && <button className="button button--secondary" type="button" disabled={busy} onClick={undo}>Undo logged expense</button>}
         {pollPaused && <button className="button button--secondary" type="button" onClick={() => { startedAt.current = Date.now(); setPollPaused(false); }}><RefreshCw size={16} /> Check progress</button>}
         <button className="button button--secondary" type="button" disabled={busy} onClick={another}>Log another expense</button>
         <button className="button button--primary" type="button" disabled={busy || uncertain} onClick={onClose}>{phase === "complete" ? "Done" : "Keep going"}</button>
       </div>
-    </div> : <>{onManual && <button className="button button--ghost" type="button" disabled={busy || uncertain} onClick={onManual}>Enter manually instead</button>}<form className="capture-form" onSubmit={submit} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); event.currentTarget.requestSubmit(); } }}>
+    </div> : <>{!fixedSubmit && onManual && <button className="button button--ghost" type="button" disabled={busy || uncertain} onClick={onManual}>Enter manually instead</button>}<form className="capture-form" id={formId} onSubmit={submit} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); event.currentTarget.requestSubmit(); } }}>
       <label className="integration-field"><span>{label || "Describe it in your own words"}</span><textarea ref={textInput} className="text-input" rows={3} maxLength={4000} placeholder={placeholder} value={text} onChange={event => { setText(event.target.value); setError(""); }} disabled={busy || uncertain} /></label>
       {examples.length > 0 && <div className="expense-ai-examples" aria-label="Example expense descriptions"><span>Try an example, then edit it</span><div>{examples.map(example => <button key={example} type="button" disabled={busy || uncertain} onClick={() => { setText(example); setError(""); textInput.current?.focus(); }}>{example}</button>)}</div></div>}
       {(dated || task) && <details className="capture-options"><summary>Date and details · optional</summary><div className="capture-date-row">{dated && <label className="integration-field"><span>Date <small>Defaults to the selected day</small></span><input className="text-input" type="date" max={captureToday()} value={date} onChange={event => setDate(event.target.value)} disabled={busy || uncertain} /></label>}
@@ -191,7 +211,7 @@ export default function AiCaptureDialog({ open, onClose, onSuccess, initialDate,
       </section>}
       {error && <p className="integration-error" role="alert">{error}</p>}
       {uncertain && <p role="status">Your input is held unchanged. Press Save again to recover the original receipt safely.</p>}
-      <footer className="capture-footer"><p>AI organizes your input. Estimates remain labelled and you can edit the saved records.</p><button className="button button--primary" type="submit" disabled={busy || !text.trim() && !files.length}>{busy ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={16} />}{busy ? "Saving…" : submitLabel}</button></footer>
+      {!fixedSubmit && <footer className="capture-footer"><p>AI organizes your input. Estimates remain labelled and you can edit the saved records.</p>{submitButton}</footer>}
     </form></>}
     {background.length > 0 && <details className="capture-options"><summary>{background.length} earlier saved {background.length === 1 ? "capture" : "captures"}</summary>{background.map(job => {
       const jobPhase = capturePhase(job.result);

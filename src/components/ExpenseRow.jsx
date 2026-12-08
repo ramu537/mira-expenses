@@ -1,13 +1,19 @@
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { categories, currency, readableDate } from "../lib/spending";
+import { currency, readableDate } from "../lib/spending";
+import { expenseCategory } from "../lib/expenseCategories";
 import CategoryIcon from "./CategoryIcon";
+import { useExpenseCategories } from "./ExpenseCategoriesProvider";
+
+const sourceLabels = { MCP: "Assistant", AI_CAPTURE: "AI" };
 
 export default function ExpenseRow({ expense, onEdit, onDelete, compact = false, showDate = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const triggerRef = useRef(null);
-  const category = categories[expense.category] || categories.OTHER;
+  const { tree } = useExpenseCategories();
+  const category = expenseCategory(tree, expense);
+  const source = sourceLabels[expense.source];
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -20,37 +26,38 @@ export default function ExpenseRow({ expense, onEdit, onDelete, compact = false,
 
   return (
     <article className={compact ? "expense-row expense-row--compact" : "expense-row"}>
-      <CategoryIcon category={expense.category} />
-      <button className="expense-row__main" type="button" onClick={() => onEdit(expense)}>
-        <strong>{expense.title}</strong>
-        <small>
-          {category.label}
-          {showDate && ` · ${readableDate(expense.spentOn)}`}
-          {expense.source === "MCP" && <span className="source-badge">Logged by assistant</span>}
-          {expense.source === "AI_CAPTURE" && <span className="source-badge">AI capture</span>}
-          {expense.note ? ` · ${expense.note}` : ""}
-        </small>
+      <button className="expense-row__main" type="button" onClick={() => onEdit(expense)} aria-label={`Edit ${expense.title}, ${currency.format(expense.amount)}`}>
+        <CategoryIcon category={expense.category} />
+        <span className="expense-row__text">
+          <strong>{expense.title}</strong>
+          <small>
+            <span>{category.label}</span>
+            {showDate && <span>{readableDate(expense.spentOn)}</span>}
+            {expense.note && <span className="expense-row__note">{expense.note}</span>}
+          </small>
+        </span>
+        {source && <span className="badge" title={expense.source === "MCP" ? "Logged by assistant" : "Logged with AI capture"}>{source}</span>}
+        <strong className="expense-row__amount">{currency.format(expense.amount)}</strong>
       </button>
-      <strong className="expense-row__amount">−{currency.format(expense.amount)}</strong>
       {!compact && (
         <div className="row-menu" ref={menuRef} onKeyDown={(event) => { if (event.key === "Escape" && menuOpen) { event.preventDefault(); setMenuOpen(false); triggerRef.current?.focus(); } }}>
           <button
-            className="icon-button"
+            className="icon-button icon-button--quiet"
             ref={triggerRef}
             type="button"
             aria-label={`Actions for ${expense.title}`}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((current) => !current)}
           >
-            <MoreHorizontal size={19} />
+            <MoreHorizontal size={18} aria-hidden="true" />
           </button>
           {menuOpen && (
-            <div className="row-menu__popover">
-              <button type="button" onClick={() => { triggerRef.current?.focus(); setMenuOpen(false); onEdit(expense); }}>
-                <Pencil size={16} /> Edit
+            <div className="menu row-menu__popover">
+              <button className="menu__item" type="button" onClick={() => { triggerRef.current?.focus(); setMenuOpen(false); onEdit(expense); }}>
+                <Pencil size={16} aria-hidden="true" /> Edit
               </button>
-              <button className="danger-action" type="button" onClick={() => { triggerRef.current?.focus(); setMenuOpen(false); onDelete(expense); }}>
-                <Trash2 size={16} /> Delete
+              <button className="menu__item menu__item--danger" type="button" onClick={() => { triggerRef.current?.focus(); setMenuOpen(false); onDelete(expense); }}>
+                <Trash2 size={16} aria-hidden="true" /> Delete
               </button>
             </div>
           )}

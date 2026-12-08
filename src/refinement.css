@@ -354,3 +354,38 @@
   .memory-result > a, .memory-result > button { text-underline-offset: 3px; }
   .memory-result > a:hover, .memory-result > button:hover { text-decoration: underline; }
 }
+
+@layer refinement {
+  .integration-dialog--fixed-footer .integration-card {
+    overflow: hidden;
+    max-height: calc(var(--integration-visible-height, 100dvh) - 2rem);
+  }
+  .integration-scroll { overflow: auto; min-height: 0; }
+  .integration-scroll > .inline-notice, .integration-scroll > .capture-options { margin: 0.9rem 1.25rem; }
+  .capture-footer--pinned {
+    flex: none;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+    background: var(--ui-surface);
+  }
+
+  @media (max-width: 52.5rem), (max-height: 31rem) {
+    .integration-dialog--fixed-footer {
+      position: fixed;
+      inset: calc(var(--integration-visible-top, 0px) + 0.6rem) 0 auto;
+      margin: 0 auto;
+      max-height: calc(var(--integration-visible-height, 100dvh) - 1.2rem);
+    }
+    .integration-dialog--fixed-footer .integration-card {
+      max-height: calc(var(--integration-visible-height, 100dvh) - 1.2rem);
+    }
+    .capture-footer--pinned { flex-direction: row; padding-inline: 0.75rem; }
+    .capture-footer--pinned > .button { flex: 1 1 auto; min-height: 2.75rem; white-space: nowrap; }
+  }
+
+  @media (max-height: 30rem) {
+    .integration-dialog--fixed-footer .integration-header { padding-block: 0.7rem; }
+    .integration-dialog--fixed-footer .integration-header p { display: none; }
+  }
+}

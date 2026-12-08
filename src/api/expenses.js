@@ -1,10 +1,11 @@
 import { apiRequest } from "./client";
 
 export const expenseApi = {
+  get(id, options) { return apiRequest(`/expenses/${encodeURIComponent(id)}`, options); },
   source(id) { return apiRequest(`/expenses/${encodeURIComponent(id)}/source`); },
-  list(start, end) {
+  list(start, end, options) {
     const params = new URLSearchParams({ start, end });
-    return apiRequest(`/expenses?${params}`);
+    return apiRequest(`/expenses?${params}`, options);
   },
   create(expense) {
     return apiRequest("/expenses", {
@@ -24,18 +25,12 @@ export const expenseApi = {
   restore(id) {
     return apiRequest(`/expenses/${encodeURIComponent(id)}/restore`, { method: "POST" });
   },
-  async analyze(month, scenario = {}, regenerateIntelligence = true) {
+  async analyze(month, regenerateIntelligence = true) {
     const analysisDate = `${month}-01`;
     const [analysisResult, intelligenceResult] = await Promise.allSettled([
       apiRequest("/expenses/analysis", {
         method: "POST",
-        body: JSON.stringify({
-          month,
-          plannedAmount: scenario.plannedAmount ?? null,
-          plannedFor: scenario.plannedFor ?? null,
-          availableFunds: scenario.availableFunds ?? null,
-          minimumReserve: scenario.minimumReserve ?? null,
-        }),
+        body: JSON.stringify({ month }),
       }),
       regenerateIntelligence
         ? apiRequest("/expenses/intelligence/refresh", {

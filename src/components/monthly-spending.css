@@ -1,0 +1,50 @@
+.monthly-spending .dialog-card {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 39rem);
+  padding: 0;
+  overflow: hidden;
+  max-height: calc(100dvh - 2rem);
+}
+
+.monthly-spending__header, .monthly-spending__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.95rem clamp(1rem, 3vw, 1.6rem);
+}
+
+.monthly-spending__header { border-bottom: 1px solid var(--border-subtle); }
+.monthly-spending__header h2 { font-size: 1.22rem; letter-spacing: -0.025em; }
+.monthly-spending__header p, .monthly-spending__status { margin-top: 0.1rem; color: var(--text-secondary); font-size: 0.82rem; }
+.monthly-spending__controls { display: flex; align-items: center; gap: 0.2rem; }
+.monthly-spending__body { display: grid; gap: 0.95rem; min-height: 0; overflow: auto; padding: 1.15rem clamp(1rem, 3vw, 1.6rem); }
+.monthly-spending__total { display: grid; gap: 0.25rem; }
+.monthly-spending__total > strong { font-size: clamp(2.3rem, 7vw, 3.65rem); font-weight: 750; line-height: 1.04; letter-spacing: -0.065em; overflow-wrap: anywhere; }
+.monthly-spending__total > span { color: var(--text-secondary); font-size: 0.9rem; font-weight: 600; }
+.monthly-spending__total p { font-size: 0.81rem; color: var(--text-secondary); }
+.monthly-spending__breakdown { padding-top: 0.8rem; border-top: 1px solid var(--border-subtle); }
+.monthly-spending__breakdown h3 { font-size: 0.88rem; margin-bottom: 0.55rem; }
+.monthly-spending__breakdown ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.monthly-spending__breakdown li > div:first-child { display: flex; justify-content: space-between; gap: 0.8rem; font-size: 0.85rem; }
+.monthly-spending__breakdown li span { min-width: 0; overflow-wrap: anywhere; }
+.monthly-spending__bar { height: 0.25rem; margin-top: 0.28rem; border-radius: 999px; background: var(--surface-2); }
+.monthly-spending__bar span { display: block; height: 100%; border-radius: inherit; }
+.monthly-spending__largest { display: flex; justify-content: space-between; align-items: start; gap: 0.8rem; border-top: 1px solid var(--border-subtle); padding-top: 0.65rem; }
+.monthly-spending__largest > div { display: grid; gap: 0.15rem; min-width: 0; }
+.monthly-spending__largest > div:last-child { justify-items: end; text-align: end; }
+.monthly-spending__largest span, .monthly-spending__largest small { color: var(--text-secondary); font-size: 0.73rem; }
+.monthly-spending__largest a, .monthly-spending__only { color: var(--accent-strong); font-weight: 650; overflow-wrap: anywhere; }
+.monthly-spending__largest a:hover { text-decoration: underline; }
+.monthly-spending__note { display: flex; align-items: start; gap: 0.6rem; font-size: 0.86rem; line-height: 1.48; color: var(--text-primary); }
+.monthly-spending__note svg { flex: none; margin-top: 0.15rem; color: var(--accent-strong); }
+.monthly-spending__footer { border-top: 1px solid var(--border-subtle); }
+.monthly-spending__footer > button { min-height: 2.75rem; }
+
+@media (max-width: 32rem) {
+  .monthly-spending .dialog-card { max-height: calc(100dvh - 1.25rem); }
+  .monthly-spending__footer > button { font-size: 0.8rem; padding-inline: 0.65rem; }
+}

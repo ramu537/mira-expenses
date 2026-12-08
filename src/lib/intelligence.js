@@ -1,5 +1,7 @@
 export function analysisEngineLabel(analysis) {
-  if (String(analysis?.engine || "").includes("GEMINI")) return "Gemini + calculated evidence";
+  const engine = String(analysis?.engine || "").toUpperCase();
+  if (engine.includes("OPENROUTER")) return "OpenRouter + calculated evidence";
+  if (engine.includes("GEMINI")) return "Gemini + calculated evidence";
   if (analysis?.engine === "EXTERNAL_MCP") return "Assistant + calculated evidence";
   return "Calculated from expenses and budgets";
 }

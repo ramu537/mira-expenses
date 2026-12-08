@@ -98,6 +98,107 @@ export function buildDailyData(expenses, month) {
   });
 }
 
+export function daysInMonth(month) {
+  return Number(monthBounds(month).end.slice(-2));
+}
+
+/**
+ * Where the selected month sits relative to today (India time).
+ * elapsedDays is the number of days that can contain real spending.
+ */
+export function monthProgress(month, today = todayString()) {
+  const total = daysInMonth(month);
+  const current = today.slice(0, 7);
+  if (month < current) return { status: "past", elapsedDays: total, daysInMonth: total, remainingDays: 0 };
+  if (month > current) return { status: "future", elapsedDays: 0, daysInMonth: total, remainingDays: total };
+  const day = Number(today.slice(8, 10));
+  return { status: "current", elapsedDays: day, daysInMonth: total, remainingDays: total - day };
+}
+
+/**
+ * Cumulative spend per day for the trend chart. Days after today have a null
+ * cumulative value so the line stops at today instead of crashing to zero.
+ * When a budget exists every day carries the straight-line budget pace.
+ */
+export function buildCumulativeData(expenses, month, budgetTotal = 0, today = todayString()) {
+  const { elapsedDays } = monthProgress(month, today);
+  const total = daysInMonth(month);
+  let running = 0;
+  return buildDailyData(expenses, month).map((item) => {
+    running += Math.round(item.amount * 100);
+    return {
+      ...item,
+      cumulative: item.day <= elapsedDays ? running / 100 : null,
+      pace: budgetTotal > 0 ? Math.round((budgetTotal * item.day / total) * 100) / 100 : null,
+    };
+  });
+}
+
+/** Daily pace, month-end forecast (current month only) and budget outlook. */
+export function spendingPace(total, month, budgetTotal = 0, today = todayString()) {
+  const progress = monthProgress(month, today);
+  const dailyPace = progress.elapsedDays ? total / progress.elapsedDays : 0;
+  const forecast = progress.status === "current" ? Math.round(dailyPace * progress.daysInMonth * 100) / 100 : null;
+  const remaining = budgetTotal > 0 ? budgetTotal - total : null;
+  const dailyAllowance = budgetTotal > 0 && progress.status === "current" && remaining > 0
+    ? remaining / (progress.remainingDays + 1)
+    : null;
+  return {
+    ...progress,
+    dailyPace,
+    forecast,
+    remaining,
+    dailyAllowance,
+    forecastOver: budgetTotal > 0 && forecast !== null ? Math.max(0, forecast - budgetTotal) : 0,
+  };
+}
+
+/** Total of expenses dated on or before a day of their month (for like-for-like comparisons). */
+export function totalThroughDay(expenses, day = 31) {
+  return expenses
+    .filter((item) => Number(String(item.spentOn).slice(8, 10)) <= day)
+    .reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0) / 100;
+}
+
+/** Signed whole-number percentage change, or null when there is no baseline. */
+export function percentChange(current, previous) {
+  if (!Number.isFinite(previous) || previous <= 0 || !Number.isFinite(current)) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+/** "Today", "Yesterday" or a readable date for day group headers. */
+export function relativeDayLabel(date, today = todayString()) {
+  if (date === today) return "Today";
+  const previous = new Date(`${today}T12:00:00Z`);
+  previous.setUTCDate(previous.getUTCDate() - 1);
+  if (date === previous.toISOString().slice(0, 10)) return "Yesterday";
+  return readableDate(date, date.slice(0, 4) !== today.slice(0, 4));
+}
+
+/**
+ * Category rows for the overview: spend, share of the month and, when a
+ * category limit exists, progress against that limit.
+ */
+export function buildCategoryProgress(expenses, budgets) {
+  const { total, byCategory } = buildSummary(expenses);
+  const limits = budgetAmountMap(budgets);
+  return Object.keys(categories)
+    .filter((key) => byCategory[key] > 0 || limits[key] > 0)
+    .map((key) => {
+      const spent = byCategory[key] || 0;
+      const limit = limits[key] > 0 ? limits[key] : null;
+      return {
+        key,
+        label: categories[key].label,
+        spent,
+        share: total > 0 ? Math.round((spent / total) * 100) : 0,
+        limit,
+        used: limit ? Math.round((spent / limit) * 100) : null,
+      };
+    })
+    .sort((left, right) => right.spent - left.spent || (right.limit || 0) - (left.limit || 0));
+}
+
 export function buildCategoryData(expenses) {
   const { byCategory } = buildSummary(expenses);
   return Object.entries(byCategory)

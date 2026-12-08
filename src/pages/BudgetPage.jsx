@@ -4,6 +4,12 @@ import CategoryIcon from "../components/CategoryIcon";
 import { buildSummary, categories, currency, monthLabel } from "../lib/spending";
 import { budgetItems, budgetSignature, budgetPlanSignature, budgetValues, monthlyBudgetValue, moneyCents, moneyError } from "../lib/expenseForms";
 
+function meterTone(used) {
+  if (used > 100) return "danger";
+  if (used >= 85) return "warning";
+  return "good";
+}
+
 export default function BudgetPage({ month, expenses, budgets, draft, saving, onDraftChange, onSave, onCopyPrevious }) {
   const stored = useMemo(() => budgetValues(budgets), [budgets]);
   const storedAmount = monthlyBudgetValue(budgets);
@@ -12,7 +18,6 @@ export default function BudgetPage({ month, expenses, budgets, draft, saving, on
   const values = draft?.values || stored;
   const spending = useMemo(() => buildSummary(expenses), [expenses]);
   const categoriesChanged = budgetSignature(values) !== budgetSignature(stored);
-  const monthlyChanged = budgetPlanSignature(monthlyAmount, stored) !== storedSignature;
   const changed = budgetPlanSignature(monthlyAmount, values) !== storedSignature;
   const remoteChanged = changed && draft && draft.baseSignature !== storedSignature;
   const [attempted, setAttempted] = useState(false);
@@ -22,7 +27,6 @@ export default function BudgetPage({ month, expenses, budgets, draft, saving, on
   const lock = useRef(false);
   const mounted = useRef(false);
   const inputRefs = useRef({});
-  const optionalRef = useRef(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const disabled = saving || Boolean(working);
   const errors = Object.fromEntries(Object.keys(categories).map((key) => [key, moneyError(values[key], true)]));
@@ -30,6 +34,10 @@ export default function BudgetPage({ month, expenses, budgets, draft, saving, on
   const monthlyError = String(monthlyAmount).trim() ? moneyError(monthlyAmount) : "";
   const total = (moneyCents(monthlyAmount, true) ?? 0) / 100;
   const savedTotal = (moneyCents(storedAmount, true) ?? 0) / 100;
+  const plan = monthlyError ? savedTotal : total;
+  const used = plan > 0 ? Math.round((spending.total / plan) * 100) : 0;
+  const limitsTotal = Object.values(values).reduce((sum, value) => sum + (moneyCents(value, true) || 0), 0) / 100;
+  const limitCount = Object.values(values).filter((value) => (moneyCents(value, true) || 0) > 0).length;
 
   function update(key, value) {
     setError(""); setNotice("");
@@ -68,7 +76,7 @@ export default function BudgetPage({ month, expenses, budgets, draft, saving, on
     if (lock.current || disabled || !changed) return;
     setAttempted(true); setError(""); setNotice("");
     if (monthlyError) { inputRefs.current.monthly?.focus(); return; }
-    if (invalid) { if (optionalRef.current) optionalRef.current.open = true; inputRefs.current[invalid]?.focus(); return; }
+    if (invalid) { inputRefs.current[invalid]?.focus(); return; }
     lock.current = true; setWorking("save");
     try {
       await onSave({ monthlyAmount: total > 0 ? total : null,
@@ -82,60 +90,102 @@ export default function BudgetPage({ month, expenses, budgets, draft, saving, on
     }
   }
 
+  const saveLabel = working === "save" || saving ? "Saving…" : "Save budget";
+
   return (
-    <form className="page-stack expense-budget-page" onSubmit={save} noValidate onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); event.currentTarget.requestSubmit(); } }}>
-      <header className="expense-page-heading"><div><span className="eyebrow">{monthLabel(month)}</span><h1>Budget</h1><p>Set one spending limit for the month. Nothing else is required.</p></div></header>
-      <section className="panel expense-monthly-budget" aria-label="Set monthly budget">
-        <label className="expense-monthly-budget__label" htmlFor="monthly-budget">Monthly spending limit</label>
-        <div className="expense-monthly-budget__entry">
-          <span className="input-affix"><span aria-hidden="true">₹</span><input id="monthly-budget" ref={node => { inputRefs.current.monthly = node; }} type="text" inputMode="decimal" autoComplete="off" placeholder="30,000" value={monthlyAmount} disabled={disabled} onChange={event => updateMonthly(event.target.value)} aria-invalid={attempted && Boolean(monthlyError)} aria-describedby={attempted && monthlyError ? "monthly-budget-help monthly-budget-error" : "monthly-budget-help"} /></span>
-          <button className="button button--primary" type="submit" disabled={!changed || disabled}>{working === "save" || saving ? "Saving…" : "Save budget"}</button>
+    <form className="page budget" onSubmit={save} noValidate onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); event.currentTarget.requestSubmit(); } }}>
+      <header className="page__header">
+        <h1>Budget</h1>
+        <p>One monthly number is enough. Category limits are optional guardrails.</p>
+      </header>
+
+      <div className="budget__layout">
+        <div className="budget__main">
+          <section className="card budget-monthly" aria-labelledby="monthly-budget-title">
+            <header className="card__header">
+              <h2 id="monthly-budget-title"><label htmlFor="monthly-budget">Monthly spending limit</label></h2>
+              <span className="card__subtitle">{monthLabel(month)}</span>
+            </header>
+            <div className="budget-monthly__entry">
+              <span className="input-affix input-affix--lg"><span aria-hidden="true">₹</span><input id="monthly-budget" ref={node => { inputRefs.current.monthly = node; }} type="text" inputMode="decimal" autoComplete="off" placeholder="30,000" value={monthlyAmount} disabled={disabled} onChange={event => updateMonthly(event.target.value)} aria-labelledby="monthly-budget-title" aria-invalid={attempted && Boolean(monthlyError)} aria-describedby={attempted && monthlyError ? "monthly-budget-help monthly-budget-error" : "monthly-budget-help"} /></span>
+              <button className="button button--primary" type="submit" disabled={!changed || disabled}>{saveLabel}</button>
+            </div>
+            <p className="field-help" id="monthly-budget-help">An overall limit for what you spend — not your bank balance.</p>
+            {attempted && monthlyError && <p className="field-error" id="monthly-budget-error" role="alert">{monthlyError}</p>}
+            {remoteChanged && <p className="inline-notice" role="status">The saved budget changed while you were editing. Your draft is kept. Save to replace it, or discard to use the latest saved amounts.</p>}
+            {error && <p className="inline-notice inline-notice--error" role="alert">{error}</p>}
+            {notice && <p className="inline-notice" role="status">{notice}</p>}
+            <div className="budget-monthly__actions">
+              <button className="button button--ghost button--sm" type="button" disabled={disabled} onClick={copyPrevious}><ArrowDownToLine size={16} aria-hidden="true" /> {working === "copy" ? "Copying…" : "Use last month"}</button>
+              {monthlyAmount && <button className="button button--ghost button--sm" type="button" disabled={disabled} onClick={() => { updateMonthly(""); inputRefs.current.monthly?.focus(); }}>Clear limit</button>}
+              {draft && <button className="button button--ghost button--sm" type="button" disabled={disabled} onClick={() => { onDraftChange(null); setError(""); setNotice(""); setAttempted(false); }}><RotateCcw size={16} aria-hidden="true" /> Discard changes</button>}
+            </div>
+          </section>
+
+          <section className="card budget-limits" aria-labelledby="category-limits-title">
+            <header className="card__header">
+              <div>
+                <h2 id="category-limits-title">Category limits <span className="badge badge--muted">Optional</span></h2>
+                <p className="card__subtitle">Set a limit only where it helps. They don’t need to add up to your monthly budget.</p>
+              </div>
+            </header>
+            <ul className="limit-list">
+              {Object.entries(categories).map(([key, item]) => {
+                const spent = spending.byCategory[key] || 0;
+                const cents = moneyCents(values[key], true);
+                const limit = (cents || 0) / 100;
+                const limitUsed = limit > 0 ? Math.round((spent / limit) * 100) : null;
+                const tone = limitUsed === null ? "share" : meterTone(limitUsed);
+                return (
+                  <li className="limit-row" key={key}>
+                    <label className="limit-row__name" htmlFor={`budget-${key}`}><CategoryIcon category={key} size="small" /><span>{item.label}</span></label>
+                    <div className="limit-row__input">
+                      <span className="input-affix input-affix--sm"><span aria-hidden="true">₹</span><input ref={(node) => { inputRefs.current[key] = node; }} id={`budget-${key}`} type="text" inputMode="decimal" autoComplete="off" placeholder="No limit" value={values[key] ?? ""} disabled={disabled} onChange={(event) => update(key, event.target.value)} aria-invalid={attempted && Boolean(errors[key])} aria-describedby={`budget-status-${key}${attempted && errors[key] ? ` budget-error-${key}` : ""}`} /></span>
+                      {attempted && errors[key] && <small id={`budget-error-${key}`} className="field-error">{errors[key]}</small>}
+                    </div>
+                    <div className="limit-row__progress">
+                      <div className={`meter meter--${tone}`} style={{ "--meter-value": `${limitUsed === null ? 0 : Math.min(limitUsed, 100)}%` }} aria-hidden="true"><span /></div>
+                      <small id={`budget-status-${key}`} className={`limit-row__status limit-row__status--${tone}`}>
+                        {limitUsed === null
+                          ? `${currency.format(spent)} spent`
+                          : spent > limit
+                            ? `${currency.format(spent)} spent · ${currency.format(spent - limit)} over`
+                            : `${currency.format(spent)} spent · ${currency.format(limit - spent)} left`}
+                      </small>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
-        <p id="monthly-budget-help">An overall limit—not your bank balance. Category limits are optional.</p>
-        {attempted && monthlyError && <p className="field-error" id="monthly-budget-error" role="alert">{monthlyError}</p>}
-        {remoteChanged && <p className="inline-notice" role="status">The saved budget changed while you were editing. Your draft is kept. Save to replace it, or discard to use the latest saved amounts.</p>}
-        {error && <p className="inline-notice expense-error" role="alert">{error}</p>}
-        {notice && <p className="inline-notice" role="status">{notice}</p>}
-        <div className="expense-monthly-budget__actions">
-          <button className="text-link" type="button" disabled={disabled} onClick={copyPrevious}><ArrowDownToLine size={16} /> {working === "copy" ? "Copying…" : "Use last month"}</button>
-          {monthlyAmount && <button className="text-link" type="button" disabled={disabled} onClick={() => { updateMonthly(""); inputRefs.current.monthly?.focus(); }}>Clear limit</button>}
-          {draft && <button className="text-link" type="button" disabled={disabled} onClick={() => { onDraftChange(null); setError(""); setNotice(""); setAttempted(false); }}><RotateCcw size={16} /> Discard changes</button>}
-        </div>
-        {changed && <small className="expense-monthly-budget__draft" role="status">{monthlyAmount ? "Unsaved changes" : "Save to remove your monthly limit."}</small>}
-      </section>
-      <section className="expense-budget-summary" aria-label="Saved budget summary">
-        <div><span>Saved monthly limit</span><strong>{savedTotal ? currency.format(savedTotal) : "Not set"}</strong></div>
-        <div><span>Spent this month</span><strong>{currency.format(spending.total)}</strong><small>{spending.count} recorded expenses</small></div>
-        <div><span>{savedTotal && spending.total > savedTotal ? "Over budget" : "Remaining"}</span><strong className={savedTotal && spending.total > savedTotal ? "text-danger" : ""}>{savedTotal ? currency.format(Math.abs(savedTotal - spending.total)) : "—"}</strong></div>
-      </section>
-      <details className="panel expense-budget-optional" ref={optionalRef}>
-        <summary>Category limits <small>Optional · no split required</small></summary>
-        <p>Set a limit only where it helps. These are separate guardrails within your monthly budget, not extra money. They do not need to add up to it.</p>
-      <section className="expense-budget-table" aria-label="Category limits">
-        <div className="expense-budget-table__head" aria-hidden="true"><span>Category</span><span>Spent</span><span>Monthly limit</span><span>Left / over</span></div>
-        {Object.entries(categories).map(([key, item]) => {
-          const spent = spending.byCategory[key] || 0;
-          const cents = moneyCents(values[key], true);
-          const delta = (cents || 0) / 100 - spent;
-          return <div className="expense-budget-table__row" key={key}>
-            <label className="expense-budget-category" htmlFor={`budget-${key}`}><CategoryIcon category={key} size="small" /><strong>{item.label}</strong></label>
-            <span className="expense-budget-spent"><small>Spent</small>{currency.format(spent)}</span>
-            <div className="expense-budget-limit"><label className="input-affix" htmlFor={`budget-${key}`}><span aria-hidden="true">₹</span><span className="sr-only">{item.label} monthly limit</span><input ref={(node) => { inputRefs.current[key] = node; }} id={`budget-${key}`} type="text" inputMode="decimal" autoComplete="off" placeholder="Not set" value={values[key] ?? ""} disabled={disabled} onChange={(event) => update(key, event.target.value)} aria-invalid={attempted && Boolean(errors[key])} aria-describedby={attempted && errors[key] ? `budget-error-${key}` : undefined} /></label>{attempted && errors[key] && <small id={`budget-error-${key}`} className="field-error">{errors[key]}</small>}</div>
-            <span className={`expense-budget-remaining${cents && delta < 0 ? " text-danger" : ""}`}>{cents ? `${currency.format(Math.abs(delta))} ${delta < 0 ? "over" : "left"}` : "No limit"}</span>
-          </div>;
-        })}
-      </section>
-      {categoriesChanged && (
-        <footer className="expense-budget-save">
-          <span role="status">Unsaved category changes{monthlyChanged ? " · monthly limit will also be saved" : ""}</span>
-          <button className="button button--primary" type="submit" disabled={disabled}>
-            {working === "save" || saving ? "Saving…" : "Save category changes"}
-          </button>
-          {error && <p className="inline-notice expense-error" role="alert">{error}</p>}
-        </footer>
-      )}
-      </details>
+
+        <aside className="budget__aside" aria-label="Live budget summary">
+          <section className="card budget-summary">
+            <h2 className="budget-summary__title">This month at a glance</h2>
+            {plan > 0 ? (
+              <>
+                <p className="budget-summary__big">{currency.format(Math.abs(plan - spending.total))}<small>{plan >= spending.total ? " left" : " over"}</small></p>
+                <div className={`meter meter--lg meter--${meterTone(used)}`} style={{ "--meter-value": `${Math.min(used, 100)}%` }} role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(used, 100)} aria-valuetext={`${used}% used`}><span /></div>
+                <p className="budget-summary__caption">{currency.format(spending.total)} of {currency.format(plan)} · {used}% used</p>
+              </>
+            ) : (
+              <p className="budget-summary__empty">Enter a monthly limit to see how much is left.</p>
+            )}
+            <dl className="stat-list">
+              <div><dt>Spent so far</dt><dd>{currency.format(spending.total)} <small>· {spending.count} {spending.count === 1 ? "expense" : "expenses"}</small></dd></div>
+              <div><dt>Category limits</dt><dd>{limitCount ? `${limitCount} set · ${currency.format(limitsTotal)}` : "None set"}</dd></div>
+              <div><dt>Saved limit</dt><dd>{savedTotal ? currency.format(savedTotal) : "Not set"}</dd></div>
+            </dl>
+            {changed && (
+              <div className="budget-summary__save" role="status">
+                <span>{monthlyAmount || categoriesChanged ? "You have unsaved changes." : "Save to remove your monthly limit."}</span>
+                <button className="button button--primary" type="submit" disabled={disabled}>{saveLabel}</button>
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
     </form>
   );
 }
-

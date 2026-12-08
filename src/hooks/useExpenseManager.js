@@ -7,7 +7,6 @@ import { retainInterpretation } from "../lib/mutations";
 export function useExpenseManager(user = null) {
   const requestSequence = useRef(0);
   const dataSignature = useRef('');
-  const scenarioRef = useRef({});
   const analysisCache = useRef(new Map());
   const cacheOwner = useRef(user?.uid);
   if (cacheOwner.current !== user?.uid) { analysisCache.current.clear(); cacheOwner.current = user?.uid; }
@@ -58,13 +57,13 @@ export function useExpenseManager(user = null) {
     }
   }, [user, month, view]);
 
-  const loadAnalysis = useCallback(async (regenerateIntelligence, scenario = {}) => {
+  const loadAnalysis = useCallback(async (regenerateIntelligence) => {
     if (!user || activeView.current !== view) return null;
     const sequence = ++analysisSequence.current;
     setAnalysisLoading(true);
     setAnalysisError("");
     try {
-      const next = await expenseApi.analyze(month, scenario, regenerateIntelligence);
+      const next = await expenseApi.analyze(month, regenerateIntelligence);
       if (sequence !== analysisSequence.current || activeView.current !== view) return null;
       const retained = retainInterpretation(next, analysisCache.current.get(view));
       analysisCache.current.set(view, retained);
@@ -81,9 +80,8 @@ export function useExpenseManager(user = null) {
     }
   }, [month, user, view]);
 
-  const refreshAnalysis = useCallback(() => loadAnalysis(true, scenarioRef.current), [loadAnalysis]);
-  const analyzeScenario = useCallback(scenario => { scenarioRef.current = scenario; return loadAnalysis(false, scenario); }, [loadAnalysis]);
-  const pollAnalysis = useCallback(() => loadAnalysis(false, scenarioRef.current), [loadAnalysis]);
+  const refreshAnalysis = useCallback(() => loadAnalysis(true), [loadAnalysis]);
+  const pollAnalysis = useCallback(() => loadAnalysis(false), [loadAnalysis]);
   const invalidateMonths = useCallback(months => {
     if (cacheOwner.current !== user?.uid) return;
     for (const affected of months) {
@@ -94,7 +92,6 @@ export function useExpenseManager(user = null) {
   }, [user?.uid]);
 
   useEffect(() => {
-    scenarioRef.current = {};
     setAnalysis(analysisCache.current.get(view) || null);
     if (user) {
       load();
@@ -106,7 +103,7 @@ export function useExpenseManager(user = null) {
   }, [load, user]);
 
   // Mutation acknowledgements never wait for analysis. Outbox refreshes AI; this fetches current facts/status.
-  useEffect(() => { if (loadedMonth === view) void loadAnalysis(false, scenarioRef.current); }, [revision, loadedMonth, view, loadAnalysis]);
+  useEffect(() => { if (loadedMonth === view) void loadAnalysis(false); }, [revision, loadedMonth, view, loadAnalysis]);
 
   // Pick up expenses logged by an assistant when returning to the dashboard.
   useEffect(() => {
@@ -223,7 +220,6 @@ export function useExpenseManager(user = null) {
     retry: load,
     retryAnalysis: refreshAnalysis,
     pollAnalysis,
-    analyzeScenario,
     actions,
   };
 }

@@ -19,6 +19,24 @@ test("configureAccessTokenProvider accepts function or null", () => {
   });
 });
 
+test("voice input sends audio with authentication and never creates a ledger intent", async () => {
+  const original = globalThis.fetch;
+  configureAccessTokenProvider(() => "test-token", "dictation-owner");
+  const audio = new Blob(["wave audio"], { type: "audio/wav" });
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "/api/expenses/dictation");
+    assert.equal(options.headers.get("Authorization"), "Bearer test-token");
+    assert.equal(options.headers.get("Content-Type"), "audio/wav");
+    assert.equal(options.headers.has("Idempotency-Key"), false);
+    assert.equal(options.body, audio);
+    return Response.json({ text: "Petrol" });
+  };
+  try {
+    const result = await apiRequest("/expenses/dictation", { method: "POST", body: audio, headers: { "Content-Type": "audio/wav" } });
+    assert.deepEqual(result, { text: "Petrol" });
+  } finally { globalThis.fetch = original; configureAccessTokenProvider(null); }
+});
+
 test("lost write response recovers a receipt rather than logging twice", async () => {
   const original = globalThis.fetch;
   configureAccessTokenProvider(() => "test-token", "receipt-test-owner");
@@ -40,6 +58,32 @@ test("lost write response recovers a receipt rather than logging twice", async (
     assert.equal(saved.id, 7);
     assert.equal(saved.mutationReceipt.requestId, key);
     assert.equal(saved.mutationReceipt.recovered, true);
+  } finally { globalThis.fetch = original; configureAccessTokenProvider(null); }
+});
+
+test("a plain-text rejection labeled as JSON allows the expense capture to be retried", async () => {
+  const original = globalThis.fetch;
+  configureAccessTokenProvider(() => "test-token", "capture-rejection-owner");
+  const keys = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "/api/captures");
+    const key = options.headers.get("Idempotency-Key");
+    keys.push(key);
+    if (keys.length === 1) {
+      return new Response("Invalid CORS request", { status: 403, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ id: 17 }), {
+      status: 201,
+      headers: { "Content-Type": "application/json", "Idempotency-Applied": "true", "X-Mutation-Receipt": key },
+    });
+  };
+  const options = { method: "POST", body: JSON.stringify({ text: "200 rupees on petrol" }) };
+  try {
+    await assert.rejects(apiRequest("/captures", options), { status: 403, message: "Invalid CORS request", uncertain: false });
+    const saved = await apiRequest("/captures", options);
+    assert.equal(saved.id, 17);
+    assert.equal(keys.length, 2);
+    assert.notEqual(keys[0], keys[1]);
   } finally { globalThis.fetch = original; configureAccessTokenProvider(null); }
 });
 

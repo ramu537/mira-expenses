@@ -1,3 +1,4 @@
+import { usesSpendingProjection } from "../lib/spendingGlance";
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
 import { categories, currency } from "../lib/spending";
 
@@ -56,7 +57,7 @@ export function ExpenseAnalysisHero({ analysis, loading, error, onRetry }) {
       <strong>{insight?.title || analysis.headline}</strong>
       <span className="analysis-pulse__detail">{insight?.detail || analysis.headline}</span>
       <span className="analysis-pulse__footer">
-        {analysis.projectedMonthEndSpend == null ? "Forecast unavailable" : `Month end ${currency.format(analysis.projectedMonthEndSpend)}`}
+        {currency.format(analysis.totalSpent)} recorded
         <span>View analysis <ArrowRight size={14} /></span>
       </span>
     </a>
@@ -74,9 +75,11 @@ export default function ExpenseAnalysisPanel({ analysis, loading, error, onRetry
     );
   }
 
+  const status = !analysis.transactionCount ? "NO_DATA" : Number(analysis.budgetTotal) <= 0 ? "NO_BUDGET"
+    : Number(analysis.budgetRemaining) < 0 ? "OVER_BUDGET" : "ON_TRACK";
   const topCategories = (analysis.categories || []).filter((item) => Number(item.spent) > 0).slice(0, 4);
   const paceUp = Number(analysis.paceChangePercent) > 0;
-  const StatusIcon = analysis.status === "ON_TRACK" ? CheckCircle2 : AlertTriangle;
+  const StatusIcon = status === "ON_TRACK" ? CheckCircle2 : AlertTriangle;
 
   return (
     <section className="panel analysis-panel" id="monthly-analysis">
@@ -85,16 +88,16 @@ export default function ExpenseAnalysisPanel({ analysis, loading, error, onRetry
           <span className="eyebrow">Calculated from your records</span>
           <h2>Monthly analysis</h2>
         </div>
-        <span className={`analysis-status analysis-status--${statusTones[analysis.status] || "neutral"}`}>
-          <StatusIcon size={15} /> {statusLabels[analysis.status] || analysis.status}
+        <span className={`analysis-status analysis-status--${statusTones[status] || "neutral"}`}>
+          <StatusIcon size={15} /> {status === "ON_TRACK" ? "Within budget so far" : statusLabels[status] || status}
         </span>
       </header>
 
       <div className="analysis-summary">
         <div>
-          <span>Projected month end</span>
-          <strong>{analysis.projectedMonthEndSpend == null ? "Not available" : currency.format(analysis.projectedMonthEndSpend)}</strong>
-          <small>{analysis.headline}</small>
+          <span>Recorded spending</span>
+          <strong>{currency.format(analysis.totalSpent)}</strong>
+          <small>{analysis.transactionCount || 0} recorded expenses</small>
         </div>
         <div>
           <span>Previous month</span>
@@ -133,17 +136,17 @@ export default function ExpenseAnalysisPanel({ analysis, loading, error, onRetry
           ))}</ul>
         </>}
         <h3>How to read this analysis</h3>
-        <ul className="analysis-assumptions">{(analysis.assumptions || []).map((item) => <li key={item}>{item}</li>)}</ul>
+        <ul className="analysis-assumptions">{(analysis.assumptions || []).filter((item) => !usesSpendingProjection(item)).map((item) => <li key={item}>{item}</li>)}</ul>
         {analysis.dataQuality?.warnings?.length > 0 && <ul className="analysis-assumptions">{analysis.dataQuality.warnings.map((item) => <li key={item}>{item}</li>)}</ul>}
       </details>
 
       <div className="analysis-content-grid">
         <div className="analysis-insights">
           <h3>What matters now</h3>
-          {(analysis.insights || []).map((insight) => (
+          {(analysis.insights || []).filter(({ code }) => code !== "PROJECTED_OVER_BUDGET").map((insight) => (
             <article className={`analysis-insight analysis-insight--${String(insight.tone).toLowerCase()}`} key={insight.code}>
               <span><Sparkles size={15} /></span>
-              <div><strong>{insight.title}</strong><p>{insight.detail}</p></div>
+              <div><strong>{insight.title}</strong><p>{insight.code === "ON_TRACK" ? "Recorded spending is within your configured budget." : insight.detail}</p></div>
             </article>
           ))}
         </div>

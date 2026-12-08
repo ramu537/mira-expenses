@@ -22,6 +22,23 @@ export function mergeCoachTurns(current, incoming) {
 export function shouldFollowMessages({ scrollHeight, scrollTop, clientHeight }, threshold = 96) {
   return scrollHeight - scrollTop - clientHeight <= threshold;
 }
+
+const spendingQuestion = /^(?:please )?(?:how much (?:did (?:i|we) spend|(?:have )?(?:i|we) spent|(?:i|we) spend|(?:has been )?spent)|(?:what is|what's) (?:my|our) (?:total )?(?:spending|spend|expenses)|(?:(?:my|our) )?total (?:spent|spending|spend|expenses)) (?:in |for )?(?:this month|last month|today|yesterday)(?: please)?$/i;
+const sentences = new Intl.Segmenter("en-IN", { granularity: "sentence" });
+
+export function conciseSpendingReply(question, answer) {
+  const normalized = question.trim().replaceAll("’", "'").replace(/[?!.]+$/, "").replace(/\s+/g, " ").trim();
+  if (!spendingQuestion.test(normalized)) return null;
+  const opening = coachBlocks(answer)[0];
+  if (opening?.type !== "paragraph") return null;
+  const sentence = sentences.segment(opening.text)[Symbol.iterator]().next().value?.segment.trim();
+  if (!sentence) return null;
+  const direct = sentence.replace(/,\s+based on\b[\s\S]*$/i, ".");
+  const recordedTotal = /\b(?:spent|spending|total|expenses?)\b/i.test(direct) &&
+    /(?:₹\s*\d|\b(?:INR|Rs\.?)\s*\d|\d\s+rupees\b|\bno\s+(?:recorded\s+|logged\s+)?expenses\b)/i.test(direct);
+  return recordedTotal && direct.length <= 180 ? direct : null;
+}
+
 /** A deliberately small, text-only Markdown subset. No HTML or executable links. */
 export function coachBlocks(value) {
   const lines = String(value || "").replaceAll("\r\n", "\n").split("\n"), blocks = [];

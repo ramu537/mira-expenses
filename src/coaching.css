@@ -138,6 +138,14 @@
   .assistant-root .coach-send { width: 2.75rem; height: 2.75rem; }
   .assistant-root .coach-composer textarea { padding-right: 3.65rem; }
 }
+@media (min-width: 52.501rem) {
+  .assistant-launcher { left: 1.15rem; right: auto; bottom: 1rem; width: auto; height: 2.75rem; padding-inline: 0.8rem; }
+  .assistant-launcher__label { position: static; display: inline; padding: 0; border: 0; background: transparent; color: inherit; opacity: 1; }
+  .assistant-window, .assistant-window.is-expanded { left: 1.15rem; right: auto; }
+}
+@media (max-width: 52.5rem) {
+  .assistant-launcher { right: calc(10% - 1.25rem); bottom: calc(0.56rem + env(safe-area-inset-bottom)); width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); }
+}
 @media (prefers-reduced-motion: reduce) {
   .assistant-root *, .assistant-root *::before, .assistant-root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

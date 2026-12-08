@@ -1,11 +1,14 @@
 import FloatingAssistant from "./components/FloatingAssistant";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, googleProvider, signInWithPopup, signOut } from "./config/firebase";
 import { configureAccessTokenProvider } from "./api/client";
+import { expenseApi } from "./api/expenses";
 import AppShell from "./components/AppShell";
 import ExpenseDialog from "./components/ExpenseDialog";
+import ExpenseCategoriesDialog from "./components/ExpenseCategoriesDialog";
+import { ExpenseCategoriesProvider } from "./components/ExpenseCategoriesProvider";
 import ExpenseIntelligenceDialog from "./components/ExpenseIntelligenceDialog";
 import AiExpenseCaptureModal from "./components/AiExpenseCaptureModal";
 import AiMemorySearchDialog from "./components/AiMemorySearchDialog";
@@ -17,6 +20,8 @@ import BudgetPage from "./pages/BudgetPage";
 import DashboardPage from "./pages/DashboardPage";
 import EntriesPage from "./pages/EntriesPage";
 import { defaultDateForMonth } from "./lib/spending";
+
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 
 function loginMessage(error) {
   const code = error?.code || "";
@@ -88,7 +93,11 @@ export default function App() {
   }
 
   const manager = useExpenseManager(user);
+  const { setMonth } = manager;
+  const expenseId = useMatch("/entries/:expenseId")?.params.expenseId;
+  const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [saving, setSaving] = useState(false);
   const [budgetSaving, setBudgetSaving] = useState(false);
@@ -97,6 +106,8 @@ export default function App() {
   const [deleteError, setDeleteError] = useState(null);
   useEffect(() => { setDeleteError(null); }, [user?.uid]);
   const [intelligenceOpen, setIntelligenceOpen] = useState(false);
+  const [assistantRequest, setAssistantRequest] = useState(null);
+  const clearAssistantRequest = useCallback(() => setAssistantRequest(null), []);
   const [aiCaptureOpen, setAiCaptureOpen] = useState(false);
   const [aiSearchOpen, setAiSearchOpen] = useState(false);
   const [budgetDrafts, setBudgetDrafts] = useState({});
@@ -104,14 +115,43 @@ export default function App() {
   const budgetWrite = useRef(false);
   const deleteWrite = useRef(false);
   const savedInDialog = useRef(null);
+  const openedFromLink = useRef(false);
   const activeUser = useRef(user?.uid);
   activeUser.current = user?.uid;
 
   useEffect(() => {
-    setBudgetDrafts({}); setDialogOpen(false); setEditingExpense(null);
-    setAiCaptureOpen(false); setAiSearchOpen(false); setIntelligenceOpen(false); setToast(null);
+    setBudgetDrafts({}); setDialogOpen(false); setCategoriesOpen(false); setEditingExpense(null);
+    setAiCaptureOpen(false); setAiSearchOpen(false); setIntelligenceOpen(false); setAssistantRequest(null); setToast(null);
     savedInDialog.current = null;
   }, [user?.uid]);
+  useEffect(() => {
+    if (!user?.uid || !expenseId) {
+      if (openedFromLink.current) {
+        openedFromLink.current = false;
+        setDialogOpen(false);
+        setEditingExpense(null);
+      }
+      return;
+    }
+    if (!/^[1-9]\d*$/.test(expenseId)) {
+      navigate("/entries", { replace: true });
+      return;
+    }
+    const controller = new AbortController();
+    expenseApi.get(expenseId, { signal: controller.signal }).then((expense) => {
+      if (controller.signal.aborted) return;
+      savedInDialog.current = null;
+      openedFromLink.current = true;
+      setMonth(expense.spentOn.slice(0, 7));
+      setEditingExpense(expense);
+      setDialogOpen(true);
+    }).catch((error) => {
+      if (controller.signal.aborted) return;
+      setToast({ tone: "error", message: error.status === 404 ? "This expense is no longer available." : error.message });
+      navigate("/entries", { replace: true });
+    });
+    return () => controller.abort();
+  }, [expenseId, navigate, setMonth, user?.uid]);
   useEffect(() => {
     if (!Object.keys(budgetDrafts).length) return;
     function beforeUnload(event) { event.preventDefault(); event.returnValue = ""; }
@@ -160,6 +200,7 @@ export default function App() {
     setEditingExpense(null);
     if (savedInDialog.current && savedInDialog.current.slice(0, 7) !== manager.month) manager.setMonth(savedInDialog.current.slice(0, 7));
     savedInDialog.current = null;
+    if (expenseId) navigate("/entries", { replace: true });
   }
 
   async function saveExpense(expense, { keepOpen = false } = {}) {
@@ -184,6 +225,7 @@ export default function App() {
         setEditingExpense(null);
         if (saved.spentOn.slice(0, 7) !== manager.month) manager.setMonth(saved.spentOn.slice(0, 7));
         savedInDialog.current = null;
+        if (expenseId) navigate("/entries", { replace: true });
       }
       return saved;
     } finally {
@@ -285,20 +327,25 @@ export default function App() {
           path="/"
           element={(
             <DashboardPage
-              key={manager.month}
+              key={`${user.uid}:${manager.month}`}
               month={manager.month}
+              userId={user.uid}
               expenses={manager.expenses}
               budgets={manager.budgets}
               onAdd={openCreate}
               onEdit={openEdit}
-              onOpenAiCapture={() => setAiCaptureOpen(true)}
+              onLogged={manager.retry}
+              analysis={manager.analysis}
+              analysisLoading={manager.analysisLoading}
+              onPollAnalysis={manager.pollAnalysis}
+              onOpenInsights={() => setIntelligenceOpen(true)}
               onDelete={deleteExpense}
               deleteError={deleteError} deletingId={deletingId}
             />
           )}
         />
         <Route
-          path="/entries"
+          path="/entries/:expenseId?"
           element={(
             <EntriesPage
               key={`${user.uid}:${manager.month}`}
@@ -327,20 +374,34 @@ export default function App() {
             />
           )}
         />
+        <Route
+          path="/reports"
+          element={(
+            <Suspense fallback={<LoadingState />}>
+              <ReportsPage
+                key={`${user.uid}:${manager.month}`}
+                month={manager.month}
+                expenses={manager.expenses}
+                budgets={manager.budgets}
+                revision={manager.revision}
+              />
+            </Suspense>
+          )}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
   }
 
   return (
-    <>
+    <ExpenseCategoriesProvider key={user.uid}>
       <AppShell
         month={manager.month}
         onMonthChange={manager.setMonth}
-        onAdd={openCreate}
+        onAdd={() => setAiCaptureOpen(true)}
         onOpenIntelligence={() => setIntelligenceOpen(true)}
-        onOpenAiCapture={() => setAiCaptureOpen(true)}
         onOpenAiSearch={() => setAiSearchOpen(true)}
+        onOpenCategories={() => setCategoriesOpen(true)}
         loading={manager.loading}
         user={user}
         onLogout={logout}
@@ -348,7 +409,25 @@ export default function App() {
         {manager.ready && manager.loadError && <div className="inline-notice expense-error expense-refresh-error" role="alert"><span>Could not refresh your records: {manager.loadError} Showing the last loaded data.</span><button className="button button--secondary" type="button" disabled={manager.loading} onClick={manager.retry}>Retry</button></div>}
         {content}
       </AppShell>
-      <ExpenseIntelligenceDialog userId={user.uid} date={manager.month + "-01"} contextKey={`${manager.month}:${manager.revision}`} onScenario={manager.analyzeScenario} open={intelligenceOpen} analysis={manager.analysis} loading={manager.analysisLoading} error={manager.analysisError} onRefresh={manager.retryAnalysis} onPoll={manager.pollAnalysis} onClose={() => setIntelligenceOpen(false)} />
+      <ExpenseCategoriesDialog open={categoriesOpen} onClose={() => setCategoriesOpen(false)} onDeleted={manager.retry} />
+      <ExpenseIntelligenceDialog
+        open={intelligenceOpen}
+        month={manager.month}
+        ready={manager.ready}
+        ledgerError={manager.loadError}
+        expenses={manager.expenses}
+        budgets={manager.budgets}
+        analysis={manager.analysis}
+        loading={manager.analysisLoading}
+        error={manager.analysisError}
+        onRefresh={manager.retryAnalysis}
+        onPoll={manager.pollAnalysis}
+        onClose={() => setIntelligenceOpen(false)}
+        onAsk={() => {
+          setIntelligenceOpen(false);
+          setAssistantRequest({ draft: "Would this purchase fit my budget? It would cost ₹" });
+        }}
+      />
       <ExpenseDialog
         open={dialogOpen}
         expense={editingExpense}
@@ -364,9 +443,9 @@ export default function App() {
         open={aiCaptureOpen}
         initialDate={defaultDateForMonth(manager.month)}
         onClose={() => setAiCaptureOpen(false)}
-        onSuccess={(msg) => {
+        onSuccess={(msg, href) => {
           manager.retry();
-          setToast({ tone: "success", message: msg });
+          setToast({ tone: "success", message: msg, href });
         }}
       />
       <AiMemorySearchDialog
@@ -378,8 +457,8 @@ export default function App() {
           }
         }}
       />
-      <FloatingAssistant domain={"expenses"} userId={user.uid} date={manager.month + "-01"} />
+      <FloatingAssistant domain="expenses" userId={user.uid} date={manager.month + "-01"} openRequest={assistantRequest} onRequestHandled={clearAssistantRequest} />
       <Toast toast={toast} onClose={closeToast} />
-    </>
+    </ExpenseCategoriesProvider>
   );
 }

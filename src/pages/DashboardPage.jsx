@@ -1,45 +1,78 @@
-import { ArrowRight, Plus, Sparkles, Target } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import CategoryBreakdown from "../components/CategoryBreakdown";
+import { useExpenseCategories } from "../components/ExpenseCategoriesProvider";
 import ConfirmDialog from "../components/ConfirmDialog";
-import ExpenseRow from "../components/ExpenseRow";
-import SpendingTrend from "../components/SpendingTrend";
-import { effectiveBudgetTotal, buildCategoryData, buildDailyData, buildSummary, currency, monthLabel } from "../lib/spending";
+import DayGroups from "../components/DayGroups";
+import EmptyState from "../components/EmptyState";
+import { CardSkeleton } from "../components/PageState";
+import QuickAddBar from "../components/QuickAddBar";
+import SpendingGlance from "../components/SpendingGlance";
+import SpendingHero from "../components/SpendingHero";
+import { usePreviousMonthExpenses } from "../hooks/usePreviousMonthExpenses";
+import { buildCategoryBreakdown } from "../lib/reports";
+import { buildCumulativeData, buildSummary, effectiveBudgetTotal, groupExpenses, monthLabel, monthProgress } from "../lib/spending";
 
-export default function DashboardPage({ month, expenses, budgets, onAdd, onOpenAiCapture, onEdit, onDelete, deletingId, deleteError }) {
+// Charts pull in recharts; load them after the first paint.
+const CategorySpending = lazy(() => import("../components/CategorySpending"));
+const SpendingTrend = lazy(() => import("../components/SpendingTrend"));
+const RECENT_LIMIT = 8;
+
+export default function DashboardPage({ month, userId, expenses, budgets, onAdd, onEdit, onLogged, onDelete, deletingId, deleteError, analysis, analysisLoading, onPollAnalysis, onOpenInsights }) {
   const summary = useMemo(() => buildSummary(expenses), [expenses]);
-  const dailyData = useMemo(() => buildDailyData(expenses, month), [expenses, month]);
-  const categoryData = useMemo(() => buildCategoryData(expenses), [expenses]);
   const budgetTotal = effectiveBudgetTotal(budgets);
-  const remaining = budgetTotal - summary.total;
-  const used = budgetTotal ? Math.round(summary.total / budgetTotal * 100) : 0;
+  const trendData = useMemo(() => buildCumulativeData(expenses, month, budgetTotal), [expenses, month, budgetTotal]);
+  const { tree, loading, error } = useExpenseCategories();
+  const categoryRows = useMemo(() => buildCategoryBreakdown(expenses, tree, summary.total), [expenses, tree, summary.total]);
+  const recentGroups = useMemo(() => groupExpenses(expenses.slice(0, RECENT_LIMIT)), [expenses]);
+  const previous = usePreviousMonthExpenses(month, userId);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const showTrend = monthProgress(month).status !== "future" && expenses.length > 0;
+
+  useEffect(() => {
+    if (analysis?.refreshStatus !== "PENDING" || analysisLoading || !expenses.length) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void onPollAnalysis();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [analysis?.refreshStatus, analysisLoading, expenses.length, onPollAnalysis]);
 
   return (
-    <div className="page-stack expense-overview">
-      <header className="expense-page-heading">
-        <div><span className="eyebrow">Your spending</span><h1>{monthLabel(month)}</h1><p>Log a purchase. See where your money went.</p></div>
-        <Link className="button button--secondary" to="/budget"><Target size={18} /> {budgetTotal ? "Edit budget" : "Set budget"}</Link>
-      </header>
-      <section className="expense-summary" aria-label="Monthly spending and budget">
-        <div className="expense-summary__spent">
-          <span>Spent this month</span><strong>{currency.format(summary.total)}</strong>
-          <small>{summary.count ? `${summary.count} ${summary.count === 1 ? "expense" : "expenses"} · ${currency.format(summary.average)} average` : "No expenses recorded for this month yet"}</small>
-        </div>
-        <div className="expense-summary__budget">
-          <div><span>Monthly budget</span><strong>{budgetTotal ? currency.format(budgetTotal) : "Not set"}</strong></div>
-          {budgetTotal > 0 ? <>
-            <div className={`expense-budget-track${used > 100 ? " is-over" : ""}`} role="progressbar" aria-label="Monthly budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(used, 100)} aria-valuetext={`${used}% used`}><span style={{ width: `${Math.min(used, 100)}%` }} /></div>
-            <div className="expense-summary__budget-footer"><span className={remaining < 0 ? "text-danger" : ""}>{currency.format(Math.abs(remaining))} {remaining < 0 ? "over budget" : "left in your budget"} · {used}% used</span><Link to="/budget">Review <ArrowRight size={16} /></Link></div>
-          </> : <><p>One monthly amount is enough. Category limits are optional.</p><Link className="text-link" to="/budget">Set your monthly budget <ArrowRight size={16} /></Link></>}
-        </div>
-      </section>
-      <section className="panel expense-recent">
-        <header className="panel-header"><div><h2>{expenses.length ? "Recent expenses" : "Start with one expense"}</h2><p>{expenses.length ? "Select an entry to edit it." : "Use a quick form, or tell AI what you spent."}</p></div>{expenses.length > 0 && <Link className="text-link" to="/entries">View all <ArrowRight size={16} /></Link>}</header>
-        {expenses.length ? <div>{expenses.slice(0, 6).map((expense) => <ExpenseRow key={expense.id} expense={expense} showDate onEdit={onEdit} onDelete={setPendingDelete} />)}</div> : <div className="expense-start"><div><strong>Your purchases, all in one place.</strong><p>For example: “Paid ₹280 for lunch today.” No budget setup required to start.</p></div><div><button className="button button--primary" type="button" onClick={onOpenAiCapture}><Sparkles size={18} /> Log first expense</button><button className="button button--secondary" type="button" onClick={onAdd}><Plus size={18} /> Manual entry</button></div></div>}
-      </section>
-      {expenses.length > 0 && <section className="analytics-grid"><SpendingTrend data={dailyData} /><CategoryBreakdown data={categoryData} total={summary.total} /></section>}
+    <div className="page overview">
+      <h1 className="sr-only">Overview for {monthLabel(month)}</h1>
+      <QuickAddBar month={month} onManual={onAdd} onLogged={onLogged} />
+      <SpendingHero month={month} summary={summary} budgetTotal={budgetTotal} previous={previous} />
+      <SpendingGlance expenses={expenses} summary={summary} categories={categoryRows} analysis={analysis} onOpenInsights={onOpenInsights} />
+
+      <div className="overview__grid">
+        <Suspense fallback={<CardSkeleton height="16rem" />}>
+          <CategorySpending
+            id="overview-categories"
+            title="Where it went"
+            rows={categoryRows}
+            total={summary.total}
+            loading={loading}
+            error={error}
+            action={<Link className="text-link" to="/reports">Reports <ArrowRight size={15} aria-hidden="true" /></Link>}
+          />
+        </Suspense>
+        <section className="card recent-card" aria-labelledby="recent-title">
+          <header className="card__header">
+            <h2 id="recent-title">Recent</h2>
+            {expenses.length > 0 && <Link className="text-link" to="/entries">All {expenses.length} <ArrowRight size={15} aria-hidden="true" /></Link>}
+          </header>
+          {expenses.length
+            ? <DayGroups groups={recentGroups} onEdit={onEdit} onDelete={setPendingDelete} />
+            : <EmptyState onAdd={onAdd} />}
+        </section>
+      </div>
+
+      {showTrend && (
+        <Suspense fallback={<CardSkeleton height="20rem" />}>
+          <SpendingTrend data={trendData} hasBudget={budgetTotal > 0} />
+        </Suspense>
+      )}
+
       <ConfirmDialog error={deleteError && deleteError.id === pendingDelete?.id ? deleteError.message : ""} open={Boolean(pendingDelete)} expense={pendingDelete} busy={Boolean(deletingId)} onCancel={() => setPendingDelete(null)} onConfirm={async () => { if (pendingDelete && await onDelete(pendingDelete.id)) setPendingDelete(null); }} />
     </div>
   );

@@ -1,0 +1,71 @@
+@layer expense-overview {
+  .category-spending { container-type: inline-size; }
+  .category-spending__layout { display: grid; gap: 0.5rem; align-items: center; }
+  .category-spending__donut {
+    position: relative;
+    width: min(100%, 13.75rem);
+    aspect-ratio: 1;
+    margin-inline: auto;
+    overflow: clip;
+  }
+
+  .category-spending__total {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.1rem;
+    pointer-events: none;
+  }
+
+  .category-spending__total strong { color: var(--text-primary); font-size: 1.55rem; letter-spacing: -0.05em; line-height: 1; }
+  .category-spending__total span {
+    max-width: 60%;
+    color: var(--text-secondary);
+    font-size: 0.73rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .category-spending__slice { cursor: pointer; }
+  .category-spending__slice:hover { opacity: 0.8; }
+  .category-spending__legend { min-width: 0; list-style: none; padding: 0; margin: 0; }
+  .category-spending__legend li + li { border-top: 1px solid var(--border-subtle); }
+  .category-spending__row {
+    display: grid;
+    grid-template-columns: 0.55rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    width: 100%;
+    min-height: 2.85rem;
+    gap: 0.4rem;
+    padding: 0.45rem 0.2rem;
+    color: var(--text-primary);
+    font-size: 0.83rem;
+    text-align: start;
+  }
+
+  .category-spending__button {
+    grid-template-columns: 0.55rem minmax(0, 1fr) auto auto 1rem;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .category-spending__button:hover, .category-spending__button:focus-visible {
+    background: var(--surface-2);
+    color: var(--accent-strong);
+  }
+
+  .category-spending__row strong, .category-spending__share { text-align: end; font-variant-numeric: tabular-nums; }
+  .category-spending__swatch { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--slice-color); }
+  .category-spending__name { overflow-wrap: anywhere; }
+  .category-spending__share { color: var(--text-secondary); font-size: 0.72rem; }
+  .category-spending__drill { display: grid; gap: 0.2rem; margin-top: -0.45rem; }
+  .category-spending__drill button { justify-self: start; min-height: 2.75rem; }
+  .category-spending__drill h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+
+  @container (min-width: 30rem) {
+    .category-spending__layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  }
+}

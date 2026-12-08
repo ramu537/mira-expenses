@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isPendingConversation, recordPath } from "../src/lib/coachChat.js";
+import { conciseSpendingReply, isPendingConversation, recordPath } from "../src/lib/coachChat.js";
 
 test("pending and processing are waiting, completed and failed are not", () => {
   assert.equal(isPendingConversation({ status: "PENDING" }), true);
@@ -17,4 +17,20 @@ test("record links refer to actual local records, not arbitrary model URLs", () 
 });
 test("mixed-table results do not invent a source record association", () => {
   assert.equal(recordPath("tasks", { sql: "SELECT t.id FROM coach_tasks t JOIN coach_habits h ON true" }, { id: 7 }), null);
+});
+
+test("simple spending lookups keep the total, including paise, from a saved reply", () => {
+  assert.equal(
+    conciseSpendingReply("How much we spent this month",
+      "You have spent a total of ₹200.75 this month (December 2026), based on one recorded expense. August records were excluded. Ask me about your budget."),
+    "You have spent a total of ₹200.75 this month (December 2026).",
+  );
+  assert.equal(conciseSpendingReply("How much did I spend today?", "No expenses were recorded today. Here are some tips."),
+    "No expenses were recorded today.");
+});
+
+test("a detailed spending question or inconclusive opening keeps the full reply", () => {
+  assert.equal(conciseSpendingReply("How much did I spend this month and what changed?", "You spent ₹200."), null);
+  assert.equal(conciseSpendingReply("How much did I spend this month on groceries?", "You spent ₹200."), null);
+  assert.equal(conciseSpendingReply("How much did I spend this month?", "I could only retrieve a partial history. The total could be ₹200."), null);
 });

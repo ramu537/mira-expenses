@@ -17,8 +17,11 @@ export class RequestError extends Error {
 }
 async function responseBody(response) {
   if (response.status === 204) return null;
-  if (response.headers.get("content-type")?.toLowerCase().includes("json")) return response.json();
   const text = await response.text();
+  if (response.headers.get("content-type")?.toLowerCase().includes("json")) {
+    try { return JSON.parse(text); }
+    catch (error) { if (response.ok) throw error; }
+  }
   return text ? { message: text } : null;
 }
 const ledgerWrite = (path, method) => /^(POST|PUT|DELETE|PATCH)$/.test(method) &&
@@ -48,7 +51,9 @@ async function perform(path, options, intent, owner) {
   if (owner !== ownerId) throw new RequestError("Your account changed. Please try again.");
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
-  if (options.body && !(typeof FormData !== "undefined" && options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  if (options.body && !headers.has("Content-Type") && !(typeof FormData !== "undefined" && options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (intent) headers.set("Idempotency-Key", intent.requestId);
 

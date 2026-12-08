@@ -1,132 +1,68 @@
-import ThemeControl from "./ThemeControl";
-import { BarChart3, List, LogOut, MoreHorizontal, Plus, Search, Sparkles, Target } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { BarChart3, ChartNoAxesCombined, List, Plus, Target } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import AccountMenu from "./AccountMenu";
 import MonthControl from "./MonthControl";
 
 const navigation = [
   { to: "/", label: "Overview", icon: BarChart3, end: true },
   { to: "/entries", label: "Entries", icon: List },
+  { to: "/reports", label: "Reports", icon: ChartNoAxesCombined },
   { to: "/budget", label: "Budget", icon: Target },
 ];
 
-function Brand() {
+export function BrandMark() {
   return (
-    <div className="brand" aria-label="Mira Expense Manager">
-      <span className="brand-mark" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </span>
-      <span className="brand-copy">
-        <strong>Mira</strong>
-        <small>Expense manager</small>
-      </span>
-    </div>
+    <span className="brand-mark" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </span>
   );
 }
 
 function Navigation({ mobile = false }) {
   return (
-    <nav className={mobile ? "mobile-navigation" : "side-navigation"} aria-label="Expense manager">
+    <nav className={mobile ? "bottom-nav" : "side-nav"} aria-label={mobile ? "Sections" : "Expense manager"}>
       {navigation.map(({ to, label, icon: Icon, end }) => (
-        <NavLink key={to} to={to} end={end}>
-          <Icon size={mobile ? 20 : 18} strokeWidth={2} />
+        <NavLink key={to} to={to} end={end} className="nav-link">
+          <Icon size={mobile ? 21 : 18} strokeWidth={2} aria-hidden="true" />
           <span>{label}</span>
         </NavLink>
       ))}
+      {/* The assistant launcher docks into this slot so it never covers content. */}
+      {mobile && <span className="bottom-nav__assistant-slot" aria-hidden="true" />}
     </nav>
   );
 }
 
-export default function AppShell({ month, onMonthChange, onAdd, onOpenIntelligence, onOpenAiCapture, onOpenAiSearch, loading, user, onLogout, children }) {
-  const initialLetter = (user?.displayName || user?.email || "U").charAt(0).toUpperCase();
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const toolsRoot = useRef(null);
-  const toolsTrigger = useRef(null);
-  const toolsId = useId();
-  useEffect(() => {
-    if (!toolsOpen) return;
-    const outside = (event) => { if (!toolsRoot.current?.contains(event.target)) setToolsOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [toolsOpen]);
-  function openTool(action) { toolsTrigger.current?.focus(); setToolsOpen(false); action(); }
-
+export default function AppShell({ month, onMonthChange, onAdd, onOpenCategories, onOpenIntelligence, onOpenAiSearch, loading, user, onLogout, children }) {
   return (
     <div className="app-frame">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="sidebar">
-        <Brand />
-        <Navigation />
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <span className="status-dot" />
-            <span>
-              <strong>Expenses only</strong>
-              <small>A focused money workspace</small>
-            </span>
-          </div>
-
-          {user && (
-            <div className="user-profile">
-              <div className="user-profile__info">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt={user.displayName || "User"} className="user-avatar" />
-                ) : (
-                  <div className="user-avatar user-avatar--fallback">{initialLetter}</div>
-                )}
-                <div className="user-profile__text">
-                  <span className="user-profile__name">{user.displayName || "User"}</span>
-                  <span className="user-profile__email">{user.email || ""}</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="user-profile__logout"
-                onClick={onLogout}
-                title="Sign out"
-                aria-label="Sign out"
-              >
-                <LogOut size={16} />
-                <span>Sign out</span>
-              </button>
-            </div>
-          )}
+        <div className="brand">
+          <BrandMark />
+          <span className="brand__copy"><strong>Mira</strong><small>Expenses</small></span>
         </div>
+        <Navigation />
       </aside>
 
       <div className="app-column">
         <header className="topbar">
-          <div className="topbar-brand"><Brand /></div>
+          <span className="topbar__brand"><BrandMark /></span>
           <MonthControl month={month} onChange={onMonthChange} />
-          <div className="topbar-actions">
-            <ThemeControl />
-            <button className="button button--primary topbar-add" type="button" onClick={onOpenAiCapture} aria-label="Add expense with text or receipt">
-              <Plus size={18} strokeWidth={2.4} />
-              <span className="topbar-add__full">Add expense</span><span className="topbar-add__short" aria-hidden="true">Add</span>
+          <div className="topbar__actions">
+            <button className="button button--primary topbar__add" type="button" onClick={onAdd} aria-label="Log expense">
+              <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+              <span className="topbar__add-label">Log expense</span><span className="topbar__add-short" aria-hidden="true">Log</span>
             </button>
-            <div className="expense-toolbar-tools" ref={toolsRoot} onKeyDown={(event) => { if (event.key === "Escape" && toolsOpen) { event.preventDefault(); setToolsOpen(false); toolsTrigger.current?.focus(); } }}>
-              <button ref={toolsTrigger} className="icon-button" type="button" aria-label="More expense tools" aria-expanded={toolsOpen} aria-controls={toolsId} onClick={() => setToolsOpen((value) => !value)}><MoreHorizontal size={20} /></button>
-              {toolsOpen && <div id={toolsId} className="expense-toolbar-tools__panel" role="group" aria-label="Expense tools"><button type="button" onClick={() => openTool(onAdd)}><Plus size={17} /> Manual entry</button><button type="button" onClick={() => openTool(onOpenIntelligence)}><Sparkles size={17} /> Spending insights</button><button type="button" onClick={() => openTool(onOpenAiSearch)}><Search size={17} /> Search memory <small>Ctrl/⌘ K</small></button><button type="button" onClick={() => openTool(onLogout)}><LogOut size={17} /> Sign out</button></div>}
-            </div>
-            {user && (
-              <div className="topbar-user">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt={user.displayName || "User"} className="user-avatar user-avatar--sm" />
-                ) : (
-                  <div className="user-avatar user-avatar--fallback user-avatar--sm">{initialLetter}</div>
-                )}
-              </div>
-            )}
+            <AccountMenu user={user} onOpenCategories={onOpenCategories} onOpenIntelligence={onOpenIntelligence} onOpenAiSearch={onOpenAiSearch} onLogout={onLogout} />
           </div>
-          {loading && <span className="route-progress" aria-label="Loading selected month" />}
+          {loading && <span className="route-progress" role="progressbar" aria-label="Loading selected month" />}
         </header>
-
-        <main className="main-content">{children}</main>
-        <Navigation mobile />
-
+        <main className="main-content" id="main-content" tabIndex={-1}>{children}</main>
       </div>
+      <Navigation mobile />
     </div>
   );
 }
