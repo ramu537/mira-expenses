@@ -40,10 +40,12 @@ export const portfolioApi = {
       body: form,
     });
   },
-  saveBatch(items) {
+  saveBatch(items, deleteRollupIds = []) {
     return apiRequest("/portfolio/batch", {
       method: "POST",
-      body: JSON.stringify({ items }),
+      body: JSON.stringify(
+        deleteRollupIds && deleteRollupIds.length > 0 ? { items, deleteRollupIds } : { items }
+      ),
     });
   },
   undoBatch(batchId) {

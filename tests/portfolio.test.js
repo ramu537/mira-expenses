@@ -7,8 +7,10 @@ import {
   formatCompactIndian,
   formatPortfolioInr,
   liveAmountPreview,
+  MAX_PORTFOLIO_SCREENSHOTS,
   parseInrInput,
   PORTFOLIO_BUCKETS,
+  validatePortfolioImages,
 } from "../src/lib/portfolio.js";
 
 test("parseInrInput handles Indian Lakh, Crore, thousand, comma, and currency symbols", () => {
@@ -161,4 +163,28 @@ test("buildManualItemPayload adapts fields cleanly across all five buckets", () 
   assert.throws(() => buildManualItemPayload({ bucket: "SAVINGS", institution: "", currentValue: "5000" }), /bank or app name/i);
   assert.throws(() => buildManualItemPayload({ bucket: "EQUITY", name: "", currentValue: "5000" }), /stock or mutual fund name/i);
   assert.throws(() => buildManualItemPayload({ bucket: "METALS", name: "", institution: "", currentValue: "5000" }), /gold or silver holding name/i);
+});
+
+test("validatePortfolioImages accepts 13-15 real screenshots and rejects >15, >8MB, or non-image files", () => {
+  assert.equal(MAX_PORTFOLIO_SCREENSHOTS, 15);
+  const thirteenValid = Array.from({ length: 13 }, (_, idx) => ({
+    name: `shot_${idx + 1}.jpg`,
+    type: "image/jpeg",
+    size: 450_000,
+  }));
+  const validRes = validatePortfolioImages(thirteenValid);
+  assert.equal(validRes.length, 13);
+
+  const sixteen = Array.from({ length: 16 }, (_, idx) => ({
+    name: `shot_${idx + 1}.jpg`,
+    type: "image/jpeg",
+    size: 200_000,
+  }));
+  assert.throws(() => validatePortfolioImages(sixteen), /up to 15 screenshots/i);
+
+  const oversized = [{ name: "huge.png", type: "image/png", size: 9 * 1024 * 1024 }];
+  assert.throws(() => validatePortfolioImages(oversized), /over 8 MB/i);
+
+  const badType = [{ name: "statement.pdf", type: "application/pdf", size: 120_000 }];
+  assert.throws(() => validatePortfolioImages(badType), /JPEG, PNG, or WebP/i);
 });

@@ -26,14 +26,16 @@ import PortfolioItemDialog from "../components/PortfolioItemDialog";
 import { PortfolioUpdateConfirmDialog, QuickValueUpdateDialog } from "../components/PortfolioUpdateDialogs";
 import { CardSkeleton, ErrorState } from "../components/PageState";
 import { useExpenseDictation } from "../hooks/useExpenseDictation";
-import { acceptedCaptureImages, validateCaptureImages } from "../lib/captureUi";
+import { acceptedCaptureImages } from "../lib/captureUi";
 import {
   BUCKET_ORDER,
   computeZero1Audit,
   formatCompactIndian,
   formatPortfolioInr,
+  MAX_PORTFOLIO_SCREENSHOTS,
   parseInrInput,
   PORTFOLIO_BUCKETS,
+  validatePortfolioImages,
 } from "../lib/portfolio";
 import "./investments.css";
 
@@ -196,10 +198,12 @@ export default function InvestmentsPage({ manualTrigger = 0, onAskMira, onToast 
     setCaptureError("");
     const merged = [...files, ...Array.from(incomingList || [])];
     try {
-      const valid = validateCaptureImages(merged);
+      const valid = validatePortfolioImages(merged);
       setFiles(valid);
     } catch (err) {
-      setCaptureError(err.message || "Please choose up to 3 JPG, PNG, or WebP images under 5 MB each.");
+      setCaptureError(
+        err.message || `Please choose up to ${MAX_PORTFOLIO_SCREENSHOTS} JPG, PNG, or WebP images under 8 MB each.`
+      );
     }
   }
 
@@ -246,7 +250,7 @@ export default function InvestmentsPage({ manualTrigger = 0, onAskMira, onToast 
       if (mappedRows.length) {
         setText("");
         setFiles([]);
-        if (mappedRows.some((r) => r.action === "UPDATE")) {
+        if (mappedRows.some((r) => r.action === "UPDATE") || (res.supersededRollups && res.supersededRollups.length > 0)) {
           setUpdateConfirmOpen(true);
         }
       } else if (res.warnings?.length) {
@@ -297,7 +301,8 @@ export default function InvestmentsPage({ manualTrigger = 0, onAskMira, onToast 
     setBatchSaving(true);
     setCaptureError("");
     try {
-      const saved = await portfolioApi.saveBatch(batchPayload);
+      const deleteRollupIds = (extraction?.supersededRollups || []).map((r) => r.id).filter(Boolean);
+      const saved = await portfolioApi.saveBatch(batchPayload, deleteRollupIds);
       setOverview(saved.overview);
       setUpdateConfirmOpen(false);
       setExtraction(null);
@@ -305,6 +310,7 @@ export default function InvestmentsPage({ manualTrigger = 0, onAskMira, onToast 
       const parts = [];
       if (saved.createdCount) parts.push(`${saved.createdCount} added`);
       if (saved.updatedCount) parts.push(`${saved.updatedCount} updated`);
+      if (saved.replacedRollupCount) parts.push(`${saved.replacedRollupCount} summary replaced`);
       onToast?.({
         tone: "success",
         message: `Portfolio saved (${parts.join(" · ")}).`,

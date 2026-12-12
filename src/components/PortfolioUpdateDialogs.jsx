@@ -51,6 +51,7 @@ export function PortfolioUpdateConfirmDialog({
 
   const updateRows = (rows || []).filter((r) => r.action === "UPDATE");
   const createRows = (rows || []).filter((r) => r.action !== "UPDATE");
+  const supersededRollups = extraction?.supersededRollups || [];
   const selectedCount = (rows || []).filter((r) => r.selected).length;
 
   return (
@@ -71,8 +72,16 @@ export function PortfolioUpdateConfirmDialog({
           <div>
             <h2 id={titleId}>Confirm balance &amp; value updates</h2>
             <p className="field-help">
-              {updateRows.length} existing {updateRows.length === 1 ? "holding is" : "holdings are"} being updated
-              {createRows.length > 0 ? ` and ${createRows.length} new ${createRows.length === 1 ? "holding" : "holdings"} will be added` : ""}.
+              {updateRows.length > 0
+                ? `${updateRows.length} existing ${updateRows.length === 1 ? "holding is" : "holdings are"} being updated`
+                : "Review extracted holdings"}
+              {createRows.length > 0
+                ? `${updateRows.length > 0 ? " and " : ": "}${createRows.length} new ${createRows.length === 1 ? "holding" : "holdings"} will be added`
+                : ""}
+              {supersededRollups.length > 0
+                ? ` (replacing ${supersededRollups.length} aggregate summary placeholder${supersededRollups.length === 1 ? "" : "s"})`
+                : ""}
+              .
             </p>
           </div>
           <button className="icon-button" type="button" aria-label="Close update confirmation" disabled={busy} onClick={onClose}>
@@ -81,6 +90,28 @@ export function PortfolioUpdateConfirmDialog({
         </header>
 
         <div className="form-body portfolio-update-dialog__body">
+          {supersededRollups.length > 0 && (
+            <section className="update-section" aria-label="Aggregate summary conflict resolution">
+              <h3 className="update-section__title">Conflict resolved automatically ({supersededRollups.length})</h3>
+              <div className="update-diff-list">
+                {supersededRollups.map((rollup) => (
+                  <div className="update-diff-card" key={`rollup-${rollup.id}`}>
+                    <div className="update-diff-card__head">
+                      <strong>
+                        {rollup.institution ? `${rollup.institution} · ` : ""}
+                        {rollup.name} ({formatPortfolioInr(rollup.currentValue, { precise: true })})
+                      </strong>
+                      <span className="portfolio-tag portfolio-tag--update">Replaced by itemized list</span>
+                    </div>
+                    <p className="field-help">
+                      {rollup.reason ||
+                        "Removing this earlier category summary so your individual holdings are not double-counted."}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {updateRows.length > 0 && (
             <section className="update-section" aria-label="Existing holdings being updated">
               <h3 className="update-section__title">Updating existing holdings ({updateRows.length})</h3>

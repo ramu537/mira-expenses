@@ -48,6 +48,37 @@ export const PORTFOLIO_BUCKETS = {
 
 export const BUCKET_ORDER = ["EQUITY", "METALS", "FD", "SAVINGS", "BONDS"];
 
+export const MAX_PORTFOLIO_SCREENSHOTS = 15;
+const MAX_PORTFOLIO_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_PORTFOLIO_TOTAL_BYTES = 60 * 1024 * 1024;
+const ALLOWED_PORTFOLIO_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+
+export function validatePortfolioImages(fileList) {
+  const list = Array.from(fileList || []).filter(Boolean);
+  if (list.length > MAX_PORTFOLIO_SCREENSHOTS) {
+    throw new Error(`Upload up to ${MAX_PORTFOLIO_SCREENSHOTS} screenshots at a time.`);
+  }
+  let total = 0;
+  for (const file of list) {
+    const type = String(file.type || "").toLowerCase();
+    const extOk = /\.(jpe?g|png|webp)$/i.test(String(file.name || ""));
+    if (!ALLOWED_PORTFOLIO_MIMES.has(type) && !extOk) {
+      throw new Error("Choose JPEG, PNG, or WebP screenshots.");
+    }
+    if (!file.size || file.size <= 0) {
+      throw new Error(`"${file.name || "Screenshot"}" is empty.`);
+    }
+    if (file.size > MAX_PORTFOLIO_FILE_BYTES) {
+      throw new Error(`"${file.name || "Screenshot"}" is over 8 MB.`);
+    }
+    total += file.size;
+    if (total > MAX_PORTFOLIO_TOTAL_BYTES) {
+      throw new Error("Combined screenshots must be under 60 MB.");
+    }
+  }
+  return list;
+}
+
 const inrWhole = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
