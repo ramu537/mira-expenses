@@ -25,6 +25,12 @@ test("saved receipt shows its transaction date and links to the specific expense
   };
   assert.equal(savedExpenseLink({ receipt }), "/entries/42");
   assert.match(savedExpenseMessage({ receipt }), /Logged Payment.*Jun.*2018/);
+  const incomeReceipt = {
+    entityRef: "43",
+    targetDomain: "EXPENSE",
+    details: { title: "December Salary", amount: 85000, category: "SALARY", entryType: "INCOME", entryDate: "2026-12-01" },
+  };
+  assert.match(savedExpenseMessage({ receipt: incomeReceipt }), /Added December Salary · \+₹85,000 · Salary/);
   assert.equal(savedExpenseLink({ receipt: { ...receipt, undoneAt: "2026-12-05T12:00:00Z" } }), null);
   assert.equal(savedExpenseLink({ receipt: { ...receipt, entityRef: "../42" } }), null);
 });

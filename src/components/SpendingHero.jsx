@@ -35,7 +35,7 @@ function Comparison({ month, total, previous, pace }) {
   );
 }
 
-export default function SpendingHero({ month, summary, budgetTotal, previous }) {
+export default function SpendingHero({ month, summary, cashflow, budgetTotal, previous }) {
   const pace = monthProgress(month);
   const remaining = Math.round((budgetTotal - summary.total) * 100) / 100;
   const used = budgetTotal > 0 ? Math.round((summary.total / budgetTotal) * 100) : 0;
@@ -48,9 +48,19 @@ export default function SpendingHero({ month, summary, budgetTotal, previous }) 
         <h2 className="hero__label" id="hero-label">{label}</h2>
         <p className="hero__amount">{currency.format(summary.total)}</p>
         <p className="hero__meta">
-          <span>{summary.count ? `${summary.count} ${summary.count === 1 ? "expense" : "expenses"}` : pace.status === "future" ? "This month hasn’t started yet" : "Nothing logged yet"}</span>
+          <span>{summary.count ? `${summary.count} ${summary.count === 1 ? "expense" : "expenses"}` : pace.status === "future" ? "This month hasn’t started yet" : "No expenses logged yet"}</span>
           <Comparison month={month} total={summary.total} previous={previous} pace={pace} />
         </p>
+        {cashflow && cashflow.incomeCount > 0 && (
+          <div className="hero__cashflow" aria-label="Monthly money in and net cashflow">
+            <span className="trend-chip trend-chip--down">
+              +{currency.format(cashflow.incomeTotal)} money in ({cashflow.incomeCount})
+            </span>
+            <span className="trend-chip">
+              Net {cashflow.net >= 0 ? `+${currency.format(cashflow.net)}` : `−${currency.format(Math.abs(cashflow.net))}`}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="hero__budget">

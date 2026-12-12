@@ -1,20 +1,30 @@
 import {
+  ArrowDownLeft,
   BookOpen,
+  BriefcaseBusiness,
   CarFront,
+  Gift,
   HeartPulse,
+  Laptop,
   ReceiptText,
+  RotateCcw,
   Shapes,
   ShoppingBag,
   Sparkles,
   Utensils,
 } from "lucide-react";
-import { categories } from "../lib/spending";
+import { allCategories, categories } from "../lib/spending";
 
 const icons = {
+  ArrowDownLeft,
   BookOpen,
+  BriefcaseBusiness,
   CarFront,
+  Gift,
   HeartPulse,
+  Laptop,
   ReceiptText,
+  RotateCcw,
   Shapes,
   ShoppingBag,
   Sparkles,
@@ -22,7 +32,7 @@ const icons = {
 };
 
 export default function CategoryIcon({ category, size = "regular" }) {
-  const item = categories[category] || categories.OTHER;
+  const item = allCategories[category] || categories.OTHER;
   const Icon = icons[item.icon] || Shapes;
 
   return (

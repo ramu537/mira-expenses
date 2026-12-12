@@ -9,7 +9,7 @@ import { useReportHistory } from "../hooks/useReportHistory";
 import { expenseCategory } from "../lib/expenseCategories";
 import { buildMonthlyReport, buildReportHistory } from "../lib/reports";
 import {
-  buildCategoryProgress, compactCurrency, currency, effectiveBudgetTotal, monthLabel, monthProgress, readableDate,
+  buildCashflow, buildCategoryProgress, compactCurrency, currency, effectiveBudgetTotal, monthLabel, monthProgress, readableDate,
 } from "../lib/spending";
 import "./reports.css";
 
@@ -140,6 +140,7 @@ export default function ReportsPage({ month, expenses, budgets, revision }) {
   const { tree, loading: categoriesLoading, error: categoriesError } = useExpenseCategories();
   const history = useReportHistory(month, revision);
   const { summary, breakdown, daily, largest } = useMemo(() => buildMonthlyReport(month, expenses, tree), [month, expenses, tree]);
+  const cashflow = useMemo(() => buildCashflow(expenses), [expenses]);
   const comparison = useMemo(
     () => history.expenses && buildReportHistory(month, expenses, history.expenses),
     [month, expenses, history.expenses],
@@ -181,6 +182,15 @@ export default function ReportsPage({ month, expenses, budgets, revision }) {
           <dt>Days with expenses</dt>
           <dd>{activeDays}</dd>
         </div>
+        {cashflow.incomeCount > 0 && (
+          <div className="card report-stat">
+            <dt>Money in ({cashflow.incomeCount})</dt>
+            <dd className="text-income">+{formatMoney(cashflow.incomeTotal)}</dd>
+            <dd className="report-stat__comparison">
+              Net {cashflow.net >= 0 ? `+${formatMoney(cashflow.net)}` : `−${formatMoney(Math.abs(cashflow.net))}`}
+            </dd>
+          </div>
+        )}
       </dl>
 
       <div className="reports-grid">

@@ -11,6 +11,7 @@ test("pending and processing are waiting, completed and failed are not", () => {
 test("record links refer to actual local records, not arbitrary model URLs", () => {
   assert.equal(recordPath("tasks", { sql: "SELECT id FROM coach_tasks" }, { id: 7 }), "/?task=7");
   assert.equal(recordPath("notes", { sql: "SELECT id FROM coach_notes" }, { id: 9 }), "/?note=9");
+  assert.equal(recordPath("portfolio", { sql: "SELECT id, name FROM coach_portfolio_items" }, { id: 14 }), "/investments?item=14");
   assert.equal(recordPath("diary", { sql: "SELECT * FROM coach_diary_entries" },
     { id: 2, entry_date: "2026-10-03" }), "/entry?date=2026-10-03");
   assert.equal(recordPath("tasks", { sql: "SELECT * FROM coach_tasks" }, { id: "javascript:alert(1)" }), null);

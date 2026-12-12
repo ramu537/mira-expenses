@@ -165,7 +165,7 @@ export default function QuickAddBar({ month, onManual, onLogged }) {
             autoComplete="off"
             enterKeyHint="send"
             maxLength={QUICK_CAPTURE_LIMIT}
-            placeholder={files.length ? "Add a note (optional)" : "Try “₹250 Swiggy lunch”"}
+            placeholder={files.length ? "Add a note (optional)" : "Try “₹250 Swiggy lunch” or “Received ₹85,000 salary”"}
             value={text}
             readOnly={busy}
             aria-busy={busy}
@@ -229,7 +229,7 @@ export default function QuickAddBar({ month, onManual, onLogged }) {
           <>
             {StatusIcon && <StatusIcon className={working ? "spin" : ""} size={16} aria-hidden="true" />}
             <span>{status.message}{status.error ? ` ${status.error}` : ""}</span>
-            {status.href && <Link className="text-link" to={status.href}>View expense</Link>}
+            {status.href && <Link className="text-link" to={status.href}>View entry</Link>}
             {status.phase === "done" && status.canUndo && <button className="text-link" type="button" disabled={busy} onClick={undo}><Undo2 size={14} aria-hidden="true" /> Undo</button>}
             {status.phase === "attention" && <button className="text-link" type="button" disabled={busy} onClick={retry}><RefreshCw size={14} aria-hidden="true" /> Retry</button>}
             {!working && <button className="icon-button icon-button--quiet icon-button--xs" type="button" onClick={() => setStatus(null)} aria-label="Dismiss"><X size={14} aria-hidden="true" /></button>}

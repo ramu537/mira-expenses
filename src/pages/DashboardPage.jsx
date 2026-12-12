@@ -11,7 +11,7 @@ import SpendingGlance from "../components/SpendingGlance";
 import SpendingHero from "../components/SpendingHero";
 import { usePreviousMonthExpenses } from "../hooks/usePreviousMonthExpenses";
 import { buildCategoryBreakdown } from "../lib/reports";
-import { buildCumulativeData, buildSummary, effectiveBudgetTotal, groupExpenses, monthLabel, monthProgress } from "../lib/spending";
+import { buildCashflow, buildCumulativeData, buildSummary, effectiveBudgetTotal, groupExpenses, monthLabel, monthProgress, onlyExpenses } from "../lib/spending";
 
 // Charts pull in recharts; load them after the first paint.
 const CategorySpending = lazy(() => import("../components/CategorySpending"));
@@ -20,14 +20,16 @@ const RECENT_LIMIT = 8;
 
 export default function DashboardPage({ month, userId, expenses, budgets, onAdd, onEdit, onLogged, onDelete, deletingId, deleteError, analysis, analysisLoading, onPollAnalysis, onOpenInsights }) {
   const summary = useMemo(() => buildSummary(expenses), [expenses]);
+  const cashflow = useMemo(() => buildCashflow(expenses), [expenses]);
+  const outflowItems = useMemo(() => onlyExpenses(expenses), [expenses]);
   const budgetTotal = effectiveBudgetTotal(budgets);
-  const trendData = useMemo(() => buildCumulativeData(expenses, month, budgetTotal), [expenses, month, budgetTotal]);
+  const trendData = useMemo(() => buildCumulativeData(outflowItems, month, budgetTotal), [outflowItems, month, budgetTotal]);
   const { tree, loading, error } = useExpenseCategories();
-  const categoryRows = useMemo(() => buildCategoryBreakdown(expenses, tree, summary.total), [expenses, tree, summary.total]);
+  const categoryRows = useMemo(() => buildCategoryBreakdown(outflowItems, tree, summary.total), [outflowItems, tree, summary.total]);
   const recentGroups = useMemo(() => groupExpenses(expenses.slice(0, RECENT_LIMIT)), [expenses]);
   const previous = usePreviousMonthExpenses(month, userId);
   const [pendingDelete, setPendingDelete] = useState(null);
-  const showTrend = monthProgress(month).status !== "future" && expenses.length > 0;
+  const showTrend = monthProgress(month).status !== "future" && outflowItems.length > 0;
 
   useEffect(() => {
     if (analysis?.refreshStatus !== "PENDING" || analysisLoading || !expenses.length) return;
@@ -41,8 +43,8 @@ export default function DashboardPage({ month, userId, expenses, budgets, onAdd,
     <div className="page overview">
       <h1 className="sr-only">Overview for {monthLabel(month)}</h1>
       <QuickAddBar month={month} onManual={onAdd} onLogged={onLogged} />
-      <SpendingHero month={month} summary={summary} budgetTotal={budgetTotal} previous={previous} />
-      <SpendingGlance expenses={expenses} summary={summary} categories={categoryRows} analysis={analysis} onOpenInsights={onOpenInsights} />
+      <SpendingHero month={month} summary={summary} cashflow={cashflow} budgetTotal={budgetTotal} previous={previous} />
+      <SpendingGlance expenses={outflowItems} summary={summary} categories={categoryRows} analysis={analysis} onOpenInsights={onOpenInsights} />
 
       <div className="overview__grid">
         <Suspense fallback={<CardSkeleton height="16rem" />}>

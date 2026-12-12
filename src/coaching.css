@@ -144,7 +144,7 @@
   .assistant-window, .assistant-window.is-expanded { left: 1.15rem; right: auto; }
 }
 @media (max-width: 52.5rem) {
-  .assistant-launcher { right: calc(10% - 1.25rem); bottom: calc(0.56rem + env(safe-area-inset-bottom)); width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); }
+  .assistant-launcher { right: calc(max(0.25rem, env(safe-area-inset-right)) + 0.25rem); bottom: calc(0.56rem + env(safe-area-inset-bottom)); width: 2.5rem; height: 2.5rem; border-radius: var(--radius-sm); }
 }
 @media (prefers-reduced-motion: reduce) {
   .assistant-root *, .assistant-root *::before, .assistant-root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

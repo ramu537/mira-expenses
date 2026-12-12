@@ -9,6 +9,58 @@ export const categories = {
   OTHER: { label: "Other", icon: "Shapes", color: "var(--category-other)" },
 };
 
+export const incomeCategories = {
+  SALARY: { label: "Salary", icon: "BriefcaseBusiness", color: "var(--success)", incomeOnly: true },
+  TRANSFER_IN: { label: "Received / Transfer in", icon: "ArrowDownLeft", color: "var(--success)", incomeOnly: true },
+  FREELANCE: { label: "Freelance / Business", icon: "Laptop", color: "var(--success)", incomeOnly: true },
+  REFUND: { label: "Refund / Cashback", icon: "RotateCcw", color: "var(--success)", incomeOnly: true },
+  GIFT: { label: "Gift / Bonus", icon: "Gift", color: "var(--success)", incomeOnly: true },
+};
+
+export const allCategories = {
+  ...categories,
+  ...incomeCategories,
+};
+
+export function isIncomeEntry(item) {
+  if (!item) return false;
+  if (item.entryType === "INCOME") return true;
+  if (item.entryType === "EXPENSE") return Boolean(incomeCategories[item.category]);
+  return Boolean(incomeCategories[item.category]);
+}
+
+export function onlyExpenses(items = []) {
+  return (items || []).filter((item) => !isIncomeEntry(item));
+}
+
+export function onlyIncome(items = []) {
+  return (items || []).filter((item) => isIncomeEntry(item));
+}
+
+export function buildCashflow(items = []) {
+  let spentCents = 0;
+  let spentCount = 0;
+  let incomeCents = 0;
+  let incomeCount = 0;
+  for (const item of items || []) {
+    const cents = Math.round(Number(item.amount || 0) * 100);
+    if (isIncomeEntry(item)) {
+      incomeCents += cents;
+      incomeCount += 1;
+    } else {
+      spentCents += cents;
+      spentCount += 1;
+    }
+  }
+  return {
+    spentTotal: spentCents / 100,
+    spentCount,
+    incomeTotal: incomeCents / 100,
+    incomeCount,
+    net: (incomeCents - spentCents) / 100,
+  };
+}
+
 export const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -68,9 +120,10 @@ export function readableDate(date, includeYear = false) {
 }
 
 export function buildSummary(expenses) {
+  const outflows = onlyExpenses(expenses);
   // Sum stored two-decimal amounts in paise so 0.10 + 0.20 is exactly 0.30.
-  const total = expenses.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0) / 100;
-  const categoryCents = expenses.reduce((result, item) => {
+  const total = outflows.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0) / 100;
+  const categoryCents = outflows.reduce((result, item) => {
     result[item.category] = (result[item.category] || 0) + Math.round(Number(item.amount) * 100);
     return result;
   }, {});
@@ -78,15 +131,15 @@ export function buildSummary(expenses) {
   const topCategory = Object.entries(byCategory).sort((left, right) => right[1] - left[1])[0]?.[0] || null;
   return {
     total,
-    count: expenses.length,
-    average: expenses.length ? total / expenses.length : 0,
+    count: outflows.length,
+    average: outflows.length ? total / outflows.length : 0,
     byCategory,
     topCategory,
   };
 }
 
 export function buildDailyData(expenses, month) {
-  const dailyTotals = expenses.reduce((result, item) => {
+  const dailyTotals = onlyExpenses(expenses).reduce((result, item) => {
     result[item.spentOn] = (result[item.spentOn] || 0) + Math.round(Number(item.amount) * 100);
     return result;
   }, {});
@@ -155,7 +208,7 @@ export function spendingPace(total, month, budgetTotal = 0, today = todayString(
 
 /** Total of expenses dated on or before a day of their month (for like-for-like comparisons). */
 export function totalThroughDay(expenses, day = 31) {
-  return expenses
+  return onlyExpenses(expenses)
     .filter((item) => Number(String(item.spentOn).slice(8, 10)) <= day)
     .reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0) / 100;
 }

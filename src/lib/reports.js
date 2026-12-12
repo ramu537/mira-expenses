@@ -1,6 +1,6 @@
 import { expenseCategory } from "./expenseCategories.js";
 import {
-  buildDailyData, buildSummary, categories, monthProgress, percentChange, shiftMonth, totalThroughDay, todayString,
+  buildDailyData, buildSummary, categories, monthProgress, onlyExpenses, percentChange, shiftMonth, totalThroughDay, todayString,
 } from "./spending.js";
 
 export function buildReportHistory(month, expenses, history, today = todayString()) {
@@ -31,7 +31,7 @@ export function buildReportHistory(month, expenses, history, today = todayString
 
 export function buildCategoryBreakdown(expenses, tree, total) {
   const groups = new Map();
-  for (const expense of expenses) {
+  for (const expense of onlyExpenses(expenses)) {
     const { group, subcategory } = expenseCategory(tree, expense);
     const cents = Math.round(Number(expense.amount) * 100);
     const row = groups.get(group.key) || {
@@ -59,11 +59,12 @@ export function buildCategoryBreakdown(expenses, tree, total) {
 }
 
 export function buildMonthlyReport(month, expenses, tree, today = todayString()) {
-  const summary = buildSummary(expenses);
-  const breakdown = buildCategoryBreakdown(expenses, tree, summary.total);
+  const outflows = onlyExpenses(expenses);
+  const summary = buildSummary(outflows);
+  const breakdown = buildCategoryBreakdown(outflows, tree, summary.total);
   const { elapsedDays } = monthProgress(month, today);
-  const recordedDay = expenses.reduce((day, item) => Math.max(day, Number(item.spentOn.slice(-2))), 0);
-  const daily = buildDailyData(expenses, month).slice(0, Math.max(elapsedDays, recordedDay));
-  const largest = expenses.slice().sort((left, right) => Number(right.amount) - Number(left.amount)).slice(0, 5);
+  const recordedDay = outflows.reduce((day, item) => Math.max(day, Number(item.spentOn.slice(-2))), 0);
+  const daily = buildDailyData(outflows, month).slice(0, Math.max(elapsedDays, recordedDay));
+  const largest = outflows.slice().sort((left, right) => Number(right.amount) - Number(left.amount)).slice(0, 5);
   return { summary, breakdown, daily, largest };
 }

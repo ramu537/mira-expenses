@@ -1,5 +1,5 @@
 import { validDate } from "./expenseForms.js";
-import { categories, currency, readableDate } from "./spending.js";
+import { allCategories, currency, readableDate } from "./spending.js";
 
 /**
  * Builds the capture payload for the inline quick-add bar. It mirrors the AI
@@ -10,7 +10,7 @@ export const QUICK_CAPTURE_LIMIT = 4000;
 
 export function buildQuickCapture({ text = "", hasImages = false, captureDate, today }) {
   const content = String(text).trim();
-  if (!content && !hasImages) throw new Error("Type what you spent, for example “₹250 lunch”, or add a receipt photo.");
+  if (!content && !hasImages) throw new Error("Type an expense or money received (e.g. “₹250 lunch” or “Salary ₹85,000”), or add a photo.");
   if (content.length > QUICK_CAPTURE_LIMIT) throw new Error("Keep the description within 4,000 characters.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(captureDate || "") || (today && captureDate > today)) {
     throw new Error("Choose today or an earlier date (India time).");
@@ -20,10 +20,14 @@ export function buildQuickCapture({ text = "", hasImages = false, captureDate, t
 export function expenseReceiptMessage(receipt) {
   const expense = receipt?.details;
   if (expense?.title && Number(expense.amount) > 0) {
-    const category = expense.categoryLabel || categories[expense.category]?.label;
+    const isIncome = expense.entryType === "INCOME" || Boolean(allCategories[expense.category]?.incomeOnly);
+    const category = expense.categoryLabel || allCategories[expense.category]?.label;
+    if (isIncome) {
+      return `Added ${expense.title} · +${currency.format(expense.amount)}${category ? ` · ${category}` : ""}`;
+    }
     return `Logged ${expense.title} · ${currency.format(expense.amount)}${category ? ` · ${category}` : ""}`;
   }
-  return receipt?.summary || "Added to your expenses.";
+  return receipt?.summary || "Added to your records.";
 }
 
 export function savedExpenseLink(organization) {

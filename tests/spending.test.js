@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   budgetAmountMap,
+  buildCashflow,
   buildCategoryData,
   buildDailyData,
   buildSummary,
   groupExpenses,
+  isIncomeEntry,
   monthBounds,
   shiftMonth,
 } from "../src/lib/spending.js";
@@ -58,4 +60,33 @@ test("budgetAmountMap normalizes amounts to numbers", () => {
     budgetAmountMap([{ category: "FOOD", amount: "2500" }]),
     { FOOD: 2500 },
   );
+});
+
+test("money-in (INCOME) entries compute net cashflow without distorting monthly spending totals", () => {
+  const mixed = [
+    ...expenses,
+    { id: "4", title: "December Salary", amount: 85000, category: "SALARY", entryType: "INCOME", spentOn: "2026-09-01" },
+    { id: "5", title: "From Rahul", amount: 2500, category: "TRANSFER_IN", entryType: "INCOME", spentOn: "2026-09-12" },
+  ];
+  assert.equal(isIncomeEntry(mixed[3]), true);
+  assert.equal(isIncomeEntry(mixed[0]), false);
+
+  // Spending summary stays strictly ₹2,000 across the 3 real expenses
+  const summary = buildSummary(mixed);
+  assert.equal(summary.total, 2000);
+  assert.equal(summary.count, 3);
+
+  // Daily spend chart excludes income
+  const daily = buildDailyData(mixed, "2026-09");
+  assert.equal(daily[0].amount, 0);
+  assert.equal(daily[11].amount, 700);
+
+  // Cashflow summary captures both sides accurately
+  assert.deepEqual(buildCashflow(mixed), {
+    spentTotal: 2000,
+    spentCount: 3,
+    incomeTotal: 87500,
+    incomeCount: 2,
+    net: 85500,
+  });
 });

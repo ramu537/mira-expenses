@@ -14,6 +14,8 @@
   .topbar__brand, .bottom-nav { display: none; }
   .topbar__actions { margin-left: auto; display: flex; gap: 0.65rem; align-items: center; }
   .topbar__add { white-space: nowrap; }
+  .topbar__portfolio-pill { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.85rem; border: 1px solid var(--border-subtle); border-radius: 2rem; background: var(--surface-1); color: var(--text-secondary); font-size: 0.82rem; font-weight: 650; }
+  .topbar__portfolio-dot { width: 0.48rem; height: 0.48rem; border-radius: 50%; background: var(--accent-strong); }
   .topbar .month-control { display: flex; flex-wrap: wrap; }
   .month-control__short { display: none; }
   .month-control .month-control__today { padding-inline: 0.55rem; font-size: 0.75rem; white-space: nowrap; }
@@ -72,6 +74,11 @@
   .hero__label { color: var(--text-secondary); font-size: 0.95rem; font-weight: 650; }
   .hero__amount { margin-top: 0.3rem; font-size: clamp(2rem, 5.6vw, 4.25rem); font-weight: 760; line-height: 1.1; letter-spacing: -0.065em; overflow-wrap: anywhere; }
   .hero__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin-top: 0.6rem; color: var(--text-secondary); font-size: 0.8rem; }
+  .hero__cashflow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.55rem; font-size: 0.79rem; font-weight: 650; }
+  .text-income, .expense-row__amount--income { color: var(--success); }
+  .badge--income { background: var(--success-soft); color: var(--success); }
+  .entries__type-filter { max-width: 24rem; margin-bottom: 0.65rem; }
+  .entries__type-filter small { opacity: 0.75; font-weight: 600; }
   .trend-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.55rem; border-radius: 1rem; background: var(--surface-2); }
   .trend-chip--down { background: var(--success-soft); color: var(--success); }
   .trend-chip--up { background: var(--warning-soft); color: var(--text-primary); }
@@ -213,8 +220,8 @@
     .month-control__long { display: none; }
     .month-control__short { display: inline; }
     .main-content { padding-bottom: calc(5.3rem + env(safe-area-inset-bottom)); }
-    .bottom-nav { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.15rem; padding: 0.25rem max(0.25rem, env(safe-area-inset-right)) calc(0.25rem + env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left)); border-top: 1px solid var(--border-subtle); background: var(--surface-1); }
-    .bottom-nav .nav-link { justify-content: center; flex-direction: column; gap: 0.2rem; padding: 0.5rem 0.2rem; font-size: 0.67rem; }
+    .bottom-nav { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 3rem; gap: 0.1rem; padding: 0.25rem max(0.25rem, env(safe-area-inset-right)) calc(0.25rem + env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left)); border-top: 1px solid var(--border-subtle); background: var(--surface-1); }
+    .bottom-nav .nav-link { justify-content: center; flex-direction: column; gap: 0.18rem; padding: 0.48rem 0.12rem; font-size: 0.63rem; white-space: nowrap; }
     .budget__layout { grid-template-columns: minmax(0, 1fr); }
   }
 

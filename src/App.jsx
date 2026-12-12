@@ -1,6 +1,6 @@
 import FloatingAssistant from "./components/FloatingAssistant";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, Route, Routes, useMatch, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, googleProvider, signInWithPopup, signOut } from "./config/firebase";
 import { configureAccessTokenProvider } from "./api/client";
@@ -22,6 +22,7 @@ import EntriesPage from "./pages/EntriesPage";
 import { defaultDateForMonth } from "./lib/spending";
 
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
 
 function loginMessage(error) {
   const code = error?.code || "";
@@ -38,7 +39,9 @@ if (typeof window !== "undefined" && import.meta.env.DEV && window.location.sear
 export default function App() {
   const [user, setUser] = useState(() => {
     if (import.meta.env.DEV && typeof window !== "undefined" && (window.location.search.includes("dev=true") || localStorage.getItem("mira-dev-user") === "true")) {
-      return { uid: "dev-user", email: "mani@mira.app", displayName: "Mani", getIdToken: async () => "dev-mock-token" };
+      const getToken = async () => localStorage.getItem("mira-dev-token") || "dev-mock-token";
+      configureAccessTokenProvider(getToken, "dev-mock-user");
+      return { uid: "dev-user", email: "mani@mira.app", displayName: "Mani", getIdToken: getToken };
     }
     return null;
   });
@@ -57,8 +60,8 @@ export default function App() {
         configureAccessTokenProvider(async () => currentUser.getIdToken(), currentUser.uid);
         setUser(currentUser);
       } else if (import.meta.env.DEV && (window.location.search.includes("dev=true") || localStorage.getItem("mira-dev-user") === "true")) {
-        configureAccessTokenProvider(async () => "dev-mock-token", "dev-mock-user");
-        setUser({ uid: "dev-user", email: "mani@mira.app", displayName: "Mani", getIdToken: async () => "dev-mock-token" });
+        configureAccessTokenProvider(async () => localStorage.getItem("mira-dev-token") || "dev-mock-token", "dev-mock-user");
+        setUser({ uid: "dev-user", email: "mani@mira.app", displayName: "Mani", getIdToken: async () => localStorage.getItem("mira-dev-token") || "dev-mock-token" });
       } else {
         configureAccessTokenProvider(null);
         setUser(null);
@@ -95,7 +98,10 @@ export default function App() {
   const manager = useExpenseManager(user);
   const { setMonth } = manager;
   const expenseId = useMatch("/entries/:expenseId")?.params.expenseId;
+  const location = useLocation();
+  const isInvestments = location.pathname.startsWith("/investments");
   const navigate = useNavigate();
+  const [investmentManualTick, setInvestmentManualTick] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
@@ -212,13 +218,16 @@ export default function App() {
       const saved = await manager.actions.saveExpense(expense, editingExpense?.id);
       if (activeUser.current !== owner) return saved;
       savedInDialog.current = saved.spentOn;
+      const isIncomeSaved = saved.entryType === "INCOME";
       setToast({
         tone: saved.possibleDuplicate ? "warning" : "success",
         message: saved.mutationReceipt?.replayed ? `${saved.title} already saved · original receipt recovered.` : editingExpense
           ? `${saved.title} updated.`
           : saved.possibleDuplicate
-            ? `${saved.title} saved. This may match an existing expense.`
-            : `${saved.title} · ₹${Number(saved.amount).toLocaleString("en-IN")} saved.`,
+            ? `${saved.title} saved. This may match an existing entry.`
+            : isIncomeSaved
+              ? `${saved.title} · +₹${Number(saved.amount).toLocaleString("en-IN")} added.`
+              : `${saved.title} · ₹${Number(saved.amount).toLocaleString("en-IN")} saved.`,
       });
       if (!keepOpen) {
         setDialogOpen(false);
@@ -316,9 +325,9 @@ export default function App() {
   }
 
   let content;
-  if (!manager.ready && !manager.loadError) {
+  if (!manager.ready && !manager.loadError && !isInvestments) {
     content = <LoadingState />;
-  } else if (!manager.ready && manager.loadError) {
+  } else if (!manager.ready && manager.loadError && !isInvestments) {
     content = <ErrorState message={manager.loadError} onRetry={manager.retry} />;
   } else {
     content = (
@@ -388,6 +397,19 @@ export default function App() {
             </Suspense>
           )}
         />
+        <Route
+          path="/investments"
+          element={(
+            <Suspense fallback={<LoadingState />}>
+              <InvestmentsPage
+                key={user.uid}
+                manualTrigger={investmentManualTick}
+                onToast={setToast}
+                onAskMira={(draft) => setAssistantRequest({ draft })}
+              />
+            </Suspense>
+          )}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
@@ -399,6 +421,7 @@ export default function App() {
         month={manager.month}
         onMonthChange={manager.setMonth}
         onAdd={() => setAiCaptureOpen(true)}
+        onAddInvestment={() => setInvestmentManualTick((n) => n + 1)}
         onOpenIntelligence={() => setIntelligenceOpen(true)}
         onOpenAiSearch={() => setAiSearchOpen(true)}
         onOpenCategories={() => setCategoriesOpen(true)}
@@ -406,7 +429,7 @@ export default function App() {
         user={user}
         onLogout={logout}
       >
-        {manager.ready && manager.loadError && <div className="inline-notice expense-error expense-refresh-error" role="alert"><span>Could not refresh your records: {manager.loadError} Showing the last loaded data.</span><button className="button button--secondary" type="button" disabled={manager.loading} onClick={manager.retry}>Retry</button></div>}
+        {!isInvestments && manager.ready && manager.loadError && <div className="inline-notice expense-error expense-refresh-error" role="alert"><span>Could not refresh your records: {manager.loadError} Showing the last loaded data.</span><button className="button button--secondary" type="button" disabled={manager.loading} onClick={manager.retry}>Retry</button></div>}
         {content}
       </AppShell>
       <ExpenseCategoriesDialog open={categoriesOpen} onClose={() => setCategoriesOpen(false)} onDeleted={manager.retry} />
@@ -457,7 +480,7 @@ export default function App() {
           }
         }}
       />
-      <FloatingAssistant domain="expenses" userId={user.uid} date={manager.month + "-01"} openRequest={assistantRequest} onRequestHandled={clearAssistantRequest} />
+      <FloatingAssistant domain={isInvestments ? "portfolio" : "expenses"} userId={user.uid} date={manager.month + "-01"} openRequest={assistantRequest} onRequestHandled={clearAssistantRequest} />
       <Toast toast={toast} onClose={closeToast} />
     </ExpenseCategoriesProvider>
   );

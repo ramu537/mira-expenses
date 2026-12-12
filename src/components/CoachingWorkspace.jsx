@@ -6,6 +6,11 @@ import { isPendingConversation as pending, recordPath, mergeCoachTurns, shouldFo
 
 const starters = {
   expenses: ["How much did I spend this month?", "What changed in my spending this month?", "Would a ₹2,000 purchase fit my budget?"],
+  portfolio: [
+    "Where is my money most concentrated right now?",
+    "How much of my portfolio is beating 6% inflation after tax?",
+    "If I invest ₹20,000/month, how should I split it across buckets?",
+  ],
   food: ["What would be a useful next meal?", "Compare my recent weeks and suggest one improvement."],
   habits: ["Which routine needs a different approach?", "Help me make my workout, sleep and study more consistent."],
   tasks: ["What should I focus on next?", "Make a realistic plan from my current workload."],

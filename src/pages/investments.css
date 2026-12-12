@@ -1,0 +1,927 @@
+@layer expense-overview {
+  :root {
+    --bucket-equity: oklch(0.58 0.145 156);
+    --bucket-equity-soft: oklch(0.94 0.042 156);
+    --bucket-metals: oklch(0.67 0.145 82);
+    --bucket-metals-soft: oklch(0.95 0.046 82);
+    --bucket-fd: oklch(0.57 0.135 252);
+    --bucket-fd-soft: oklch(0.94 0.036 252);
+    --bucket-savings: oklch(0.59 0.118 198);
+    --bucket-savings-soft: oklch(0.94 0.035 198);
+    --bucket-bonds: oklch(0.59 0.135 305);
+    --bucket-bonds-soft: oklch(0.94 0.038 305);
+  }
+
+  :root[data-theme="dark"] {
+    --bucket-equity: oklch(0.74 0.135 156);
+    --bucket-equity-soft: oklch(0.28 0.052 156);
+    --bucket-metals: oklch(0.79 0.138 82);
+    --bucket-metals-soft: oklch(0.3 0.054 82);
+    --bucket-fd: oklch(0.74 0.125 252);
+    --bucket-fd-soft: oklch(0.28 0.048 252);
+    --bucket-savings: oklch(0.75 0.115 198);
+    --bucket-savings-soft: oklch(0.28 0.045 198);
+    --bucket-bonds: oklch(0.75 0.13 305);
+    --bucket-bonds-soft: oklch(0.29 0.05 305);
+  }
+
+  .topbar__portfolio-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 2rem;
+    background: var(--surface-1);
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 650;
+  }
+
+  .topbar__portfolio-dot {
+    width: 0.48rem;
+    height: 0.48rem;
+    border-radius: 50%;
+    background: var(--accent-strong);
+  }
+
+  .portfolio-page {
+    display: grid;
+    gap: clamp(0.9rem, 2vw, 1.35rem);
+  }
+
+  /* 1. Capture Studio */
+  .portfolio-capture {
+    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  }
+
+  .portfolio-capture.is-dragging {
+    border-color: var(--accent-strong);
+    box-shadow: var(--shadow-accent);
+  }
+
+  .portfolio-capture__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .portfolio-capture__field {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.95rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+
+  .portfolio-capture__field:focus-within {
+    border-color: var(--focus-ring);
+    background: var(--surface-1);
+  }
+
+  .portfolio-capture__field svg {
+    flex: none;
+    color: var(--accent-strong);
+  }
+
+  .portfolio-capture__field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.92rem;
+    outline: none;
+  }
+
+  .portfolio-capture__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .portfolio-capture__hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-top: 0.55rem;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+  }
+
+  .portfolio-capture__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.65rem;
+  }
+
+  .portfolio-file-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 2rem;
+    background: var(--surface-2);
+    font-size: 0.76rem;
+  }
+
+  .portfolio-file-pill button {
+    display: grid;
+    place-items: center;
+    padding: 0.1rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  /* Extraction Review Tray */
+  .portfolio-review {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-subtle);
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .portfolio-review__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  .portfolio-review__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+
+  .portfolio-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.18rem 0.52rem;
+    border-radius: 1rem;
+    background: var(--surface-2);
+    color: var(--text-secondary);
+    font-size: 0.71rem;
+    font-weight: 650;
+  }
+
+  .portfolio-tag--new {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+
+  .portfolio-tag--update {
+    background: var(--bucket-fd-soft);
+    color: var(--bucket-fd);
+  }
+
+  .portfolio-tag--gain {
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  .portfolio-tag--loss {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .portfolio-review__list {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .portfolio-review__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) minmax(7rem, 9rem);
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .portfolio-review__row input[type="text"] {
+    width: 100%;
+    min-width: 0;
+    padding: 0.38rem 0.55rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    font-size: 0.83rem;
+  }
+
+  .portfolio-review__meta {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.65rem;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+  }
+
+  .portfolio-review__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  /* 2. Net Worth Hero */
+  .portfolio-hero {
+    display: grid;
+    gap: 1.15rem;
+    background: radial-gradient(ellipse at top right, var(--accent-soft), transparent 66%), var(--surface-1);
+  }
+
+  .portfolio-hero__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .portfolio-hero__amount {
+    margin-top: 0.25rem;
+    font-size: clamp(2.1rem, 5.4vw, 3.85rem);
+    font-weight: 770;
+    line-height: 1.06;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .portfolio-hero__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.75rem;
+    margin-top: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+  }
+
+  .allocation-bar {
+    display: flex;
+    height: 0.7rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--surface-2);
+    gap: 2px;
+  }
+
+  .allocation-bar__seg {
+    height: 100%;
+    min-width: 4px;
+    border-radius: 0.25rem;
+    transition: flex-basis 240ms var(--ease-out);
+  }
+
+  .allocation-legend {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .allocation-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-glass);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .allocation-pill:hover {
+    border-color: var(--border-strong);
+  }
+
+  .allocation-pill__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+  }
+
+  .allocation-pill__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    font-weight: 650;
+  }
+
+  .bucket-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  .allocation-pill strong {
+    font-size: 1.02rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 3. Zero1 Purchasing Power & Inflation Audit */
+  .audit-card__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .audit-pill-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.18rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--surface-2);
+  }
+
+  .audit-pill-group button {
+    padding: 0.3rem 0.55rem;
+    border: 0;
+    border-radius: calc(var(--radius-xs) - 2px);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .audit-pill-group button[aria-pressed="true"] {
+    background: var(--surface-1);
+    color: var(--accent-strong);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .audit-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+  }
+
+  .audit-metric {
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .audit-metric dt {
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .audit-metric dd {
+    margin: 0.3rem 0 0;
+    font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .audit-metric small {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  .audit-insights {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.9rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .audit-insights li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.83rem;
+    line-height: 1.45;
+  }
+
+  .audit-insights li::before {
+    content: "";
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 50%;
+    background: var(--accent-strong);
+    flex: none;
+    transform: translateY(-1px);
+  }
+
+  /* 4. Bucket Cards & Holding Rows */
+  .portfolio-buckets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: clamp(0.9rem, 2vw, 1.35rem);
+  }
+
+  .bucket-card--wide {
+    grid-column: 1 / -1;
+  }
+
+  .bucket-card__title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .bucket-icon {
+    display: grid;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--radius-sm);
+    flex: none;
+  }
+
+  .bucket-icon--EQUITY { background: var(--bucket-equity-soft); color: var(--bucket-equity); }
+  .bucket-icon--METALS { background: var(--bucket-metals-soft); color: var(--bucket-metals); }
+  .bucket-icon--FD { background: var(--bucket-fd-soft); color: var(--bucket-fd); }
+  .bucket-icon--SAVINGS { background: var(--bucket-savings-soft); color: var(--bucket-savings); }
+  .bucket-icon--BONDS { background: var(--bucket-bonds-soft); color: var(--bucket-bonds); }
+
+  .bucket-card__totals {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bucket-card__totals strong {
+    display: block;
+    font-size: 1.2rem;
+    letter-spacing: -0.03em;
+  }
+
+  .bucket-card__totals small {
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+  }
+
+  .bucket-card__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .holding-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .holding-row {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .holding-row__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .holding-row__info {
+    min-width: 0;
+  }
+
+  .holding-row__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.92rem;
+    font-weight: 680;
+  }
+
+  .holding-row__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.55rem;
+    margin-top: 0.2rem;
+    color: var(--text-secondary);
+    font-size: 0.77rem;
+  }
+
+  .holding-row__right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: none;
+  }
+
+  .holding-row__numbers {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .holding-row__numbers strong {
+    display: block;
+    font-size: 0.96rem;
+  }
+
+  .holding-row__numbers small {
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+  }
+
+  .holding-share-track {
+    height: 0.34rem;
+    border-radius: 1rem;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+
+  .holding-share-fill {
+    height: 100%;
+    border-radius: 1rem;
+    transition: width 220ms var(--ease-out);
+  }
+
+  .bucket-empty-tile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 1rem 1.15rem;
+  }
+
+  .bucket-empty-tile p {
+    margin: 0.15rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+  }
+
+  /* Empty Portfolio Onboarding */
+  .portfolio-onboarding {
+    display: grid;
+    gap: 1.1rem;
+    text-align: left;
+  }
+
+  .portfolio-onboarding__steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .portfolio-onboarding__step {
+    padding: 0.9rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .portfolio-onboarding__step strong {
+    display: block;
+    font-size: 0.86rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .portfolio-onboarding__step p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  /* Manual Dialog */
+  .portfolio-dialog .dialog-card {
+    width: min(100%, 34rem);
+  }
+
+  .portfolio-dialog__tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.22rem;
+    padding: 0.25rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    margin-bottom: 0.9rem;
+  }
+
+  .portfolio-dialog__tabs button {
+    padding: 0.48rem 0.28rem;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .portfolio-dialog__tabs button[aria-selected="true"] {
+    background: var(--surface-1);
+    color: var(--accent-strong);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .portfolio-dialog__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .amount-live-hint {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--accent-strong);
+    font-size: 0.75rem;
+    font-weight: 650;
+  }
+
+  /* Update Confirmation & Quick Value Update Pop-ups */
+  .portfolio-update-dialog .dialog-card {
+    width: min(100%, 38rem);
+  }
+
+  .quick-value-dialog .dialog-card {
+    width: min(100%, 28rem);
+  }
+
+  .portfolio-update-dialog__body {
+    max-height: min(62svh, 30rem);
+    overflow-y: auto;
+  }
+
+  .update-section {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .update-section + .update-section {
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .update-section__title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 720;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .update-diff-list {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .update-diff-card {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+
+  .update-diff-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+
+  .update-diff-card__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.88rem;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .update-diff-card__check strong {
+    overflow-wrap: anywhere;
+  }
+
+  .update-diff-card__badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .update-diff-card__values {
+    display: grid;
+    grid-template-columns: auto auto minmax(7.5rem, 11rem) auto;
+    align-items: end;
+    gap: 0.6rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--surface-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .update-diff-card__values--create {
+    grid-template-columns: minmax(0, 1.4fr) minmax(7rem, 1fr);
+    align-items: center;
+  }
+
+  .update-diff-card__prev small,
+  .update-diff-card__next small {
+    display: block;
+    font-size: 0.69rem;
+    color: var(--text-secondary);
+    margin-bottom: 0.15rem;
+  }
+
+  .update-diff-card__prev span {
+    font-size: 0.92rem;
+    font-weight: 650;
+    color: var(--text-secondary);
+  }
+
+  .update-diff-card__arrow {
+    color: var(--text-secondary);
+    margin-bottom: 0.35rem;
+  }
+
+  .update-diff-card__next input,
+  .update-diff-card__values--create input {
+    width: 100%;
+    padding: 0.36rem 0.55rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--surface-2);
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .update-diff-card__delta {
+    justify-self: end;
+    margin-bottom: 0.2rem;
+  }
+
+  .update-diff-card__new-mode {
+    padding: 0.55rem 0.65rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-1);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+  }
+
+  .update-diff-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .quick-value-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .quick-value-preview__nums {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+  }
+
+  .quick-value-preview__nums span {
+    color: var(--text-secondary);
+  }
+
+  .holding-quick-update {
+    color: var(--text-secondary);
+  }
+
+  .holding-quick-update:hover {
+    color: var(--accent-strong);
+  }
+
+  @media (max-width: 68rem) {
+    .allocation-legend {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 62rem) {
+    .portfolio-buckets {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .allocation-legend {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .allocation-legend .allocation-pill:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+    .portfolio-dialog__tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .audit-metrics,
+    .portfolio-onboarding__steps,
+    .portfolio-dialog__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .portfolio-capture__bar {
+      flex-wrap: wrap;
+    }
+    .portfolio-capture__field {
+      flex-basis: 100%;
+    }
+    .portfolio-capture__actions {
+      margin-left: auto;
+    }
+    .portfolio-review__row {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .portfolio-review__meta {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 34rem) {
+    .holding-row__top {
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .holding-row__right {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .holding-row__numbers {
+      text-align: left;
+    }
+    .update-diff-card__values {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: stretch;
+    }
+    .update-diff-card__arrow {
+      display: none;
+    }
+    .update-diff-card__delta {
+      justify-self: start;
+    }
+  }
+}

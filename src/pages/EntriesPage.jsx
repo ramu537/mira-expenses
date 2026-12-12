@@ -6,11 +6,12 @@ import EmptyState from "../components/EmptyState";
 import { useExpenseCategories } from "../components/ExpenseCategoriesProvider";
 import { expenseCategory } from "../lib/expenseCategories";
 import { moneyCents } from "../lib/expenseForms";
-import { categories, currency, groupExpenses } from "../lib/spending";
+import { allCategories, buildCashflow, categories, currency, groupExpenses, isIncomeEntry } from "../lib/spending";
 
 export default function EntriesPage({ expenses, deletingId, deleteError, onAdd, onEdit, onDelete }) {
   const { tree } = useExpenseCategories();
   const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("ALL");
   const [category, setCategory] = useState("ALL");
   const [subcategory, setSubcategory] = useState("");
   const [minimumAmount, setMinimumAmount] = useState("");
@@ -20,14 +21,20 @@ export default function EntriesPage({ expenses, deletingId, deleteError, onAdd, 
   const min = minimumAmount.trim() ? moneyCents(minimumAmount, true) : null;
   const max = maximumAmount.trim() ? moneyCents(maximumAmount, true) : null;
   const rangeError = minimumAmount.trim() && min === null || maximumAmount.trim() && max === null ? "Enter valid amounts with up to 2 decimal places." : min !== null && max !== null && min > max ? "Minimum cannot be more than maximum." : "";
-  const counts = useMemo(() => expenses.reduce((result, expense) => {
+  const typeScoped = useMemo(() => {
+    if (typeFilter === "EXPENSE") return expenses.filter((e) => !isIncomeEntry(e));
+    if (typeFilter === "INCOME") return expenses.filter((e) => isIncomeEntry(e));
+    return expenses;
+  }, [expenses, typeFilter]);
+  const allFlow = useMemo(() => buildCashflow(expenses), [expenses]);
+  const counts = useMemo(() => typeScoped.reduce((result, expense) => {
     const key = expenseCategory(tree, expense).group.key;
     result[key] = (result[key] || 0) + 1;
     return result;
-  }, {}), [expenses, tree]);
+  }, {}), [typeScoped, tree]);
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
-    return expenses.filter((expense) => {
+    return typeScoped.filter((expense) => {
       const item = expenseCategory(tree, expense);
       const amount = Math.round(Number(expense.amount) * 100);
       return (category === "ALL" || item.group.key === category)
@@ -39,13 +46,13 @@ export default function EntriesPage({ expenses, deletingId, deleteError, onAdd, 
       const timeOrder = String(left.createdAt || "").localeCompare(String(right.createdAt || ""));
       return sortOrder === "OLDEST" ? dateOrder || timeOrder : -dateOrder || -timeOrder;
     });
-  }, [category, subcategory, expenses, max, min, query, rangeError, sortOrder, tree]);
+  }, [category, subcategory, typeScoped, max, min, query, rangeError, sortOrder, tree]);
   const groups = useMemo(() => groupExpenses(filtered, sortOrder), [filtered, sortOrder]);
-  const total = filtered.reduce((sum, expense) => sum + Math.round(Number(expense.amount) * 100), 0) / 100;
-  const filteredState = Boolean(query.trim()) || category !== "ALL" || Boolean(minimumAmount.trim()) || Boolean(maximumAmount.trim());
+  const filteredFlow = useMemo(() => buildCashflow(filtered), [filtered]);
+  const filteredState = Boolean(query.trim()) || typeFilter !== "ALL" || category !== "ALL" || Boolean(minimumAmount.trim()) || Boolean(maximumAmount.trim());
   const advancedCount = Number(Boolean(minimumAmount.trim())) + Number(Boolean(maximumAmount.trim())) + Number(sortOrder !== "NEWEST");
   function chooseCategory(key) { setCategory(key); setSubcategory(""); }
-  function clearFilters() { setQuery(""); chooseCategory("ALL"); setMinimumAmount(""); setMaximumAmount(""); setSortOrder("NEWEST"); }
+  function clearFilters() { setQuery(""); setTypeFilter("ALL"); chooseCategory("ALL"); setMinimumAmount(""); setMaximumAmount(""); setSortOrder("NEWEST"); }
   const chips = tree.groups.filter(({ key }) => counts[key] || key === category);
   const subcategories = tree.byKey.get(category)?.children || [];
 
@@ -54,12 +61,59 @@ export default function EntriesPage({ expenses, deletingId, deleteError, onAdd, 
       <header className="page__header">
         <h1>Entries</h1>
         <p aria-live="polite">
-          {filtered.length} {filtered.length === 1 ? "expense" : "expenses"} · <strong>{currency.format(total)}</strong>
-          {filteredState && <button className="text-link" type="button" onClick={clearFilters}>Clear filters</button>}
+          {typeFilter === "INCOME" ? (
+            <>
+              {filteredFlow.incomeCount} {filteredFlow.incomeCount === 1 ? "addition" : "additions"} ·{" "}
+              <strong className="text-income">+{currency.format(filteredFlow.incomeTotal)}</strong>
+            </>
+          ) : filteredFlow.incomeCount > 0 ? (
+            <>
+              {filtered.length} {filtered.length === 1 ? "entry" : "entries"} ·{" "}
+              <strong>{currency.format(filteredFlow.spentTotal)} spent</strong> ·{" "}
+              <strong className="text-income">+{currency.format(filteredFlow.incomeTotal)} in</strong>
+            </>
+          ) : (
+            <>
+              {filtered.length} {filtered.length === 1 ? "expense" : "expenses"} ·{" "}
+              <strong>{currency.format(filteredFlow.spentTotal)}</strong>
+            </>
+          )}
+          {filteredState && (
+            <>
+              {" · "}
+              <button className="text-link" type="button" onClick={clearFilters}>Clear filters</button>
+            </>
+          )}
         </p>
       </header>
 
-      <section className="entries__toolbar" aria-label="Find expenses">
+      <section className="entries__toolbar" aria-label="Find entries">
+        <div className="entries__type-filter segmented" role="group" aria-label="Filter by transaction type">
+          <button
+            type="button"
+            className="segmented__option"
+            aria-checked={typeFilter === "ALL"}
+            onClick={() => { setTypeFilter("ALL"); chooseCategory("ALL"); }}
+          >
+            All <small>{expenses.length}</small>
+          </button>
+          <button
+            type="button"
+            className="segmented__option"
+            aria-checked={typeFilter === "EXPENSE"}
+            onClick={() => { setTypeFilter("EXPENSE"); chooseCategory("ALL"); }}
+          >
+            Expenses <small>{allFlow.spentCount}</small>
+          </button>
+          <button
+            type="button"
+            className="segmented__option"
+            aria-checked={typeFilter === "INCOME"}
+            onClick={() => { setTypeFilter("INCOME"); chooseCategory("ALL"); }}
+          >
+            Money in <small>{allFlow.incomeCount}</small>
+          </button>
+        </div>
         <div className="entries__search-row">
           <label className="search-field">
             <Search size={18} aria-hidden="true" />
@@ -81,9 +135,9 @@ export default function EntriesPage({ expenses, deletingId, deleteError, onAdd, 
         </div>
         {chips.length > 0 && (
           <div className="chip-row" role="group" aria-label="Filter by category">
-            <button className="chip" type="button" aria-pressed={category === "ALL"} onClick={() => chooseCategory("ALL")}>All <small>{expenses.length}</small></button>
+            <button className="chip" type="button" aria-pressed={category === "ALL"} onClick={() => chooseCategory("ALL")}>All <small>{typeScoped.length}</small></button>
             {chips.map(({ key, name, builtin }) => (
-              <button className="chip" type="button" key={key} aria-pressed={category === key} onClick={() => chooseCategory(category === key ? "ALL" : key)} style={{ "--category-color": categories[builtin].color }}>
+              <button className="chip" type="button" key={key} aria-pressed={category === key} onClick={() => chooseCategory(category === key ? "ALL" : key)} style={{ "--category-color": (allCategories[builtin] || categories.OTHER).color }}>
                 <span className="chip__dot" aria-hidden="true" />{name} <small>{counts[key] || 0}</small>
               </button>
             ))}

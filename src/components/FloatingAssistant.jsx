@@ -7,7 +7,7 @@ import "../coaching.css";
 // Load the chat workspace when the assistant is first opened.
 const CoachingWorkspace = lazy(() => import("./CoachingWorkspace"));
 
-const labels = { expenses: "Expenses", food: "Food", habits: "Habits", tasks: "Tasks", notes: "Notes", diary: "Diary", experiences: "Experiences", investments: "Investments" };
+const labels = { expenses: "Expenses", portfolio: "Investments", food: "Food", habits: "Habits", tasks: "Tasks", notes: "Notes", diary: "Diary", experiences: "Experiences", investments: "Investments" };
 
 function WorkspaceFallback() {
   return (
@@ -24,7 +24,7 @@ export default function FloatingAssistant({ domain, userId, date, openRequest, o
   const [viewport, setViewport] = useState(null);
   const launcher = useRef(null), panel = useRef(null);
   const id = useId();
-  const period = domain === "expenses" && date ? monthLabel(date.slice(0, 7)) : date;
+  const period = domain === "portfolio" ? "Portfolio snapshot" : domain === "expenses" && date ? monthLabel(date.slice(0, 7)) : date;
   useEffect(() => {
     if (openRequest) setOpen(true);
   }, [openRequest]);

@@ -1,4 +1,4 @@
-import { categories } from "./spending.js";
+import { allCategories, categories } from "./spending.js";
 import { captureToday } from "./captureUi.js";
 
 const MAX_CENTS = 999_999_999_999;
@@ -28,11 +28,12 @@ export function validDate(value) {
 }
 
 export function validateExpense(form) {
+  const isIncome = form.entryType === "INCOME";
   return {
     amount: moneyError(form.amount),
     title: !form.title.trim() ? "Add a description." : form.title.trim().length > 100 ? "Use 100 characters or fewer." : "",
-    category: categories[form.category] ? "" : "Choose a category.",
-    spentOn: !validDate(form.spentOn) ? "Choose a valid date." : form.spentOn > captureToday() ? "Expenses cannot be dated in the future (India time)." : "",
+    category: allCategories[form.category] ? "" : "Choose a category.",
+    spentOn: !validDate(form.spentOn) ? "Choose a valid date." : form.spentOn > captureToday() ? `${isIncome ? "Entries" : "Expenses"} cannot be dated in the future (India time).` : "",
     note: form.note.length <= 300 ? "" : "Use 300 characters or fewer.",
   };
 }
